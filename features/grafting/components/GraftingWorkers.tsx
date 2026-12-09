@@ -17,7 +17,7 @@ import type { GraftingFormData, GraftingOperationWithDetails } from "../types";
 import WorkerQRModal from "./WorkerQRModal";
 
 interface GraftingWorkersProps {
-  people: GraftingFormData["people"];
+  people: GraftingFormData["workers"];
   savedWorkers?: GraftingOperationWithDetails["workers"];
   loading?: boolean;
   orderCode: string; // Passed from parent

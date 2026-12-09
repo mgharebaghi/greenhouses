@@ -34,14 +34,31 @@ export async function updateGraftingOperation(
       const personId = validated.TechnicianPersonID;
       if (personId === undefined && current.GraftingTechnicianID == null) {
         throw new InputValidationError({
-          TechnicianPersonID: ["یک تکنسین با سمت «پیوند زن» انتخاب کنید."],
+          TechnicianPersonID: [
+            "یک شخص حقیقی به‌عنوان تکنسین پیوند انتخاب کنید.",
+          ],
         });
       }
       const technicianId =
         personId === undefined
           ? undefined
           : await resolveTechnicianId(tx, personId);
-      // 1. Update the main operation record
+      // Fetch existing workers for this operation
+      const existingWorkers = await tx.tbl_GraftWorkers.findMany({
+        where: { GraftingOperationID: id },
+        select: { GraftWorkerID: true, ID: true },
+      });
+
+      const existingPersonIds = existingWorkers
+        .map((w) => w.GraftWorkerID)
+        .filter((id): id is number => id !== null);
+
+      const workerIds = await resolveWorkerIds(
+        tx,
+        validated.Workers,
+        existingPersonIds,
+      );
+
       await tx.tbl_GraftingOperation.update({
         where: { ID: id },
         data: {
@@ -58,23 +75,6 @@ export async function updateGraftingOperation(
           GraftingTechnicianID: technicianId,
         },
       });
-
-      // 2. Sync Workers
-      // Fetch existing workers for this operation
-      const existingWorkers = await tx.tbl_GraftWorkers.findMany({
-        where: { GraftingOperationID: id },
-        select: { GraftWorkerID: true, ID: true },
-      });
-
-      const existingPersonIds = existingWorkers
-        .map((w) => w.GraftWorkerID)
-        .filter((id): id is number => id !== null);
-
-      const workerIds = await resolveWorkerIds(
-        tx,
-        validated.Workers,
-        existingPersonIds,
-      );
 
       // Determine adds and removes
       // Add: In new list but not in existing db list

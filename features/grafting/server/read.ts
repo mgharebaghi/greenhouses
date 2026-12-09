@@ -13,20 +13,28 @@ import {
 import { prisma } from "@/server/db/prisma";
 import { getProductionOrderOptions } from "@/features/orders/server/read";
 import { GraftingFormData, GraftingListResponse } from "../types";
-import { getTechnicianOptions } from "./technicians";
+import { getQualifiedWorkerIds } from "./workers";
 
 export async function getGraftingFormData(): Promise<GraftingFormData> {
   try {
     await requireSession();
-    const [orders, people, technicians] = await Promise.all([
+    const [orders, people, workerIds] = await Promise.all([
       getProductionOrderOptions(),
       loadRegistryOptions(prisma, "natural", { includePersonCode: true }),
-      getTechnicianOptions(prisma),
+      getQualifiedWorkerIds(prisma),
     ]);
     return {
       orders,
-      people,
-      technicians,
+      technicians: people.map(
+        ({ id, label, nationalCode, legal, legacyId }) => ({
+          id,
+          label,
+          nationalCode,
+          legal,
+          legacyId,
+        }),
+      ),
+      workers: people.filter((person) => workerIds.has(person.id)),
     };
   } catch (error) {
     throw readError(error);

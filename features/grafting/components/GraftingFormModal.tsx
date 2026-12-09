@@ -61,7 +61,7 @@ const resolveGraftingWithTechnician = withoutBlankPathErrors(
       (data) => data.TechnicianPersonID !== undefined,
       {
         path: ["TechnicianPersonID"],
-        message: "یک تکنسین با سمت «پیوند زن» انتخاب کنید.",
+        message: "یک شخص حقیقی به‌عنوان تکنسین پیوند انتخاب کنید.",
       },
     ),
     validationOptions,
@@ -192,7 +192,7 @@ export default function GraftingFormModal({
         const workers = initialData.workers.flatMap((worker) => {
           const legacyId = worker.GraftWorkerID ?? worker.person?.ID;
           if (legacyId == null) return [];
-          const registry = formData.people.find(
+          const registry = formData.workers.find(
             (person) => person.legacyId === legacyId,
           );
           return [{ PersonID: registry?.id ?? -legacyId }];
@@ -219,7 +219,7 @@ export default function GraftingFormModal({
         });
       }
     }
-  }, [open, initialData, initialTechnicianId, formData.people, reset]);
+  }, [open, initialData, initialTechnicianId, formData.workers, reset]);
 
   // Auto-sync GraftingDate with ColdRoomExitDate if unset
   const coldRoomExitDate = watch("ColdRoomExitDate");
@@ -649,7 +649,7 @@ export default function GraftingFormModal({
                 </div>
 
                 <GraftingWorkers
-                  people={formData.people}
+                  people={formData.workers}
                   savedWorkers={initialData?.workers}
                   loading={loading}
                   orderCode={selectedOrder?.OrderCode || ""}
