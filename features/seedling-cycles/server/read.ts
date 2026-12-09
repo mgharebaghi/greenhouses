@@ -4,6 +4,22 @@ import { requireSession } from "@/server/auth/require-session";
 
 import { prisma } from "@/server/db/prisma";
 
+import type { CycleGreenhouseOption, StartSeedlingCycle } from "../types";
+
+const cycleFields = {
+  ID: true,
+  OrderID: true,
+  SeedType: true,
+  GerminationRoomExitDate: true,
+  NumberOfLostSeedlingFromGermination: true,
+  GreenhouseEntryDate: true,
+  NumberOfTrays: true,
+  GreenhouseID: true,
+  SalonName: true,
+  GreenhouseExitDate: true,
+  NumberOfLostSeedlingFromGreenhouse: true,
+} as const;
+
 const seedPackageSelection = {
   select: {
     Tbl_plantVariety: {
@@ -20,11 +36,30 @@ const orderSeedPackages = {
   Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: seedPackageSelection,
 };
 
-export async function getStartSeedlingCycles() {
+function mapPackage(
+  seedPackage: {
+    Tbl_plantVariety: {
+      VarietyName: string | null;
+      Tbl_Plants: { CommonName: string | null } | null;
+    } | null;
+  } | null,
+) {
+  if (!seedPackage) return null;
+  const variety = seedPackage.Tbl_plantVariety;
+  return {
+    variety: variety && {
+      VarietyName: variety.VarietyName,
+      plant: variety.Tbl_Plants,
+    },
+  };
+}
+
+export async function getStartSeedlingCycles(): Promise<StartSeedlingCycle[]> {
   try {
     await requireSession();
     const cycles = await prisma.tbl_StartSeedlingCycle.findMany({
-      include: {
+      select: {
+        ...cycleFields,
         Tbl_Orders: {
           select: {
             OrderCode: true,
@@ -37,43 +72,29 @@ export async function getStartSeedlingCycles() {
       },
       orderBy: { ID: "desc" },
     });
-    return cycles;
+    return cycles.map(
+      ({ Tbl_Orders, Tbl_Greenhouses: greenhouse, ...cycle }) => ({
+        ...cycle,
+        greenhouse,
+        order: Tbl_Orders && {
+          OrderCode: Tbl_Orders.OrderCode,
+          rootstockPackage: mapPackage(
+            Tbl_Orders.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage,
+          ),
+          scionPackage: mapPackage(
+            Tbl_Orders.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage,
+          ),
+        },
+      }),
+    );
   } catch (error) {
     throw readError(error);
   }
 }
 
-export async function getOrdersForSelect() {
-  try {
-    await requireSession();
-    const orders = await prisma.tbl_Orders.findMany({
-      where: {
-        // Filter for orders that are relevant? For now get all or maybe non-completed ones
-      },
-      select: {
-        ID: true,
-        OrderCode: true,
-        ...orderSeedPackages,
-      },
-      orderBy: { ID: "desc" },
-    });
-
-    return orders.map((order) => ({
-      value: order.ID,
-      label: order.OrderCode,
-      rootstockVariety:
-        order.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-          ?.Tbl_plantVariety,
-      scionVariety:
-        order.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-          ?.Tbl_plantVariety,
-    }));
-  } catch (error) {
-    throw readError(error);
-  }
-}
-
-export async function getGreenhousesForSelect() {
+export async function getGreenhousesForSelect(): Promise<
+  CycleGreenhouseOption[]
+> {
   try {
     await requireSession();
     const greenhouses = await prisma.tbl_Greenhouses.findMany({

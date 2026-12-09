@@ -18,13 +18,18 @@ export function createServerLoader(
 ) {
   const modules = new Map<string, { exports: Record<string, unknown> }>();
   const invalidations: string[] = [];
+  const prisma = Object.hasOwn(db, "$queryRaw")
+    ? db
+    : Object.assign(Object.create(db), {
+        $queryRaw: async () => [{ available: 1 }],
+      });
   const stubs: Record<string, unknown> = {
     "server-only": {},
     "next/cache": {
       revalidatePath: (route: string) => invalidations.push(route),
     },
     react: { cache: (operation: unknown) => operation },
-    [path.join(root, "server/db/prisma.ts")]: { prisma: db },
+    [path.join(root, "server/db/prisma.ts")]: { prisma },
     ...(options
       ? { "next/headers": { cookies: options.cookies } }
       : {

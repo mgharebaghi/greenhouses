@@ -17,8 +17,8 @@ export async function seedWarehousingCSVData(
   return source.map((item) => ({
     ...item,
     TransactionTypeLabel: item.TransactionType ? "ورودی" : "خروجی",
-    SeedPackageSerial: item.Tbl_SeedPackage?.SerialNumber || "",
-    WarehouseName: item.Tbl_Warehouses?.WarehouseName || "",
+    SeedPackageSerial: item.seedPackage?.SerialNumber || "",
+    WarehouseName: item.warehouse?.WarehouseName || "",
     TransactionDateFormatted: formatPersianDate(item.TransactionDate, {
       kind: "timestamp",
       fallback: "",

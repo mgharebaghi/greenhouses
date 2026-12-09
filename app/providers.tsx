@@ -5,12 +5,12 @@ import faIR from "antd/locale/fa_IR";
 
 import NavigationProgressBar from "@/shared/components/NavigationProgressBar";
 import { ConfigProvider, theme as themeNumeric } from "antd";
-import { ThemeProvider, useTheme } from "next-themes";
-import { Suspense, useEffect, useState } from "react";
+import { ThemeProvider, useTheme } from "@/shared/theme/ThemeProvider";
+import { Suspense } from "react";
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider>
       <AntdConfigProvider>{children}</AntdConfigProvider>
     </ThemeProvider>
   );
@@ -18,14 +18,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 
 function AntdConfigProvider({ children }: { children: React.ReactNode }) {
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Prevent hydration mismatch
-  if (!mounted) {
+  if (!resolvedTheme) {
     return (
       <ConfigProvider
         locale={faIR}

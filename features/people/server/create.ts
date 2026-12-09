@@ -5,7 +5,8 @@ import { serializableTransaction } from "@/server/db/transaction";
 import { parseInput } from "@/shared/validation/input";
 import { revalidatePath } from "next/cache";
 import { nextPersonCode } from "../domain/person-code";
-import { personInputSchema, peopleReadDTO } from "../schema";
+import { personInputSchema } from "../schema";
+import { peopleReadDTO, personReadSelection } from "./read-dto";
 import type { PersonActionResponse } from "../types";
 
 export async function createPerson(
@@ -22,7 +23,7 @@ export async function createPerson(
       const PersonCode = nextPersonCode(previous?.PersonCode);
       return tx.tbl_People_Companies.create({
         data: { ...data, PersonCode },
-        include: { Tbl_PeoplePosts: { select: { PostName: true, ID: true } } },
+        select: personReadSelection,
       });
     });
     revalidatePath("/dashboard/people");

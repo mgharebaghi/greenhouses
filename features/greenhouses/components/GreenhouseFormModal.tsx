@@ -14,9 +14,14 @@ import {
   createGreenhouse,
   updateGreenhouse,
 } from "@/features/greenhouses/actions";
-import { greenhouseInputSchema } from "@/features/greenhouses/schema";
-import type { GreenhouseRecord } from "@/features/greenhouses/types/record";
-import { getLegacyPersonOptions } from "@/features/people/actions";
+import { greenhouseUpdateSchema } from "@/features/greenhouses/schema";
+import type {
+  GreenhouseDetails,
+  GreenhouseRecord,
+} from "@/features/greenhouses/types";
+import { getGreenhouseOwnerOptions } from "@/features/people/actions";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import type { PersonChoice } from "@/features/people/types/options";
 import Modal from "@/shared/components/FormModal";
 
 import type { ActionMessage as ModalMsg } from "@/shared/contracts/action-result";
@@ -25,11 +30,6 @@ import { submitForm } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
 import { useEffect, useState } from "react";
-
-export type SelectOptions = {
-  value: number | string | boolean;
-  label: string;
-};
 
 export default function GreenhouseFormModal({
   modalOpen,
@@ -42,12 +42,12 @@ export default function GreenhouseFormModal({
   setModalOpen: (open: boolean) => void;
   setMainData: (data: GreenhouseRecord[]) => void;
   setMainLoading: (loading: boolean) => void;
-  record?: GreenhouseRecord | null;
+  record?: GreenhouseDetails | null;
 }) {
   const savedForm = useSavedForm();
   const [loading, setLoading] = useState(false);
   const [modalMsg, setModalMsg] = useState<ModalMsg | null>(null);
-  const [owners, setOwners] = useState<SelectOptions[]>([]);
+  const [owners, setOwners] = useState<PersonChoice[]>([]);
   const [ownersLoading, setOwnersLoading] = useState(false);
   const [form] = Form.useForm();
   const [mounted, setMounted] = useState(false);
@@ -59,6 +59,20 @@ export default function GreenhouseFormModal({
     : "اطلاعات گلخانه را وارد کنید";
 
   useEffect(() => {
+    const fetchOwners = async (isCurrent: () => boolean) => {
+      setOwnersLoading(true);
+      const owners = await getGreenhouseOwnerOptions();
+      if (isCurrent()) {
+        if (record?.OwnerID != null && !form.isFieldTouched("OwnerPersonID")) {
+          form.setFieldValue(
+            "OwnerPersonID",
+            owners.find((owner) => owner.legacyId === record.OwnerID)?.id,
+          );
+        }
+        setOwners(owners);
+      }
+    };
+
     let cancelOptions: (() => void) | undefined;
     setMounted(true);
     if (modalOpen) {
@@ -69,27 +83,16 @@ export default function GreenhouseFormModal({
       if (record) {
         form.setFieldsValue({
           ...record,
+          OwnerPersonID: undefined,
           ConstructionDate: record.ConstructionDate ?? null,
         });
+        form.setFields([{ name: "OwnerPersonID", touched: false }]);
       } else {
         form.resetFields();
       }
     }
     return cancelOptions;
   }, [modalOpen, record, form]);
-
-  const fetchOwners = async (isCurrent: () => boolean) => {
-    setOwnersLoading(true);
-    const owners = await getLegacyPersonOptions();
-    if (isCurrent()) {
-      setOwners(
-        owners.map((owner) => ({
-          value: owner.ID,
-          label: owner.FirstName + " " + owner.LastName,
-        })),
-      );
-    }
-  };
 
   const greenHousefields = [
     {
@@ -119,9 +122,12 @@ export default function GreenhouseFormModal({
       type: "date",
     },
     {
-      name: "OwnerID",
+      name: "OwnerPersonID",
       label: "نام مالک",
-      placeholder: "انتخاب مالک",
+      placeholder:
+        [record?.owner?.FirstName, record?.owner?.LastName]
+          .filter(Boolean)
+          .join(" ") || "انتخاب مالک",
       required: true,
       type: "select",
     },
@@ -145,7 +151,7 @@ export default function GreenhouseFormModal({
   ];
 
   const handleSubmit = async (
-    values: import("zod").input<typeof greenhouseInputSchema>,
+    values: import("zod").input<typeof greenhouseUpdateSchema>,
   ) => {
     if (loading || savedForm.saved) return;
     await submitForm(
@@ -195,7 +201,9 @@ export default function GreenhouseFormModal({
       name={field.name}
       rules={[
         {
-          required: field.required,
+          required:
+            field.required &&
+            (field.name !== "OwnerPersonID" || record?.OwnerID == null),
           message: `لطفاً ${field.label} را وارد کنید`,
         },
       ]}
@@ -203,13 +211,20 @@ export default function GreenhouseFormModal({
         field.name === "GreenhouseAddress" ? "record-form-wide" : undefined
       }
     >
-      {field.type === "select" ? (
+      {field.name === "OwnerPersonID" ? (
+        <PersonSelect
+          placeholder={field.placeholder}
+          people={owners}
+          loading={ownersLoading}
+          allowClear
+          disabled={loading}
+        />
+      ) : field.type === "select" ? (
         <Select
           showSearch
           placeholder={field.placeholder}
-          options={field.name === "OwnerID" ? owners : field.options}
+          options={field.options}
           optionFilterProp="label"
-          loading={field.name === "OwnerID" ? ownersLoading : false}
           allowClear
 
           disabled={loading}
@@ -267,7 +282,7 @@ export default function GreenhouseFormModal({
                 "GreenhouseType",
                 "AreaSqM",
                 "ConstructionDate",
-                "OwnerID",
+                "OwnerPersonID",
                 "IsActive",
               ].includes(field.name),
             )

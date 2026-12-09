@@ -20,6 +20,29 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const edges = [];
+  const isClient = ast.statements.some(
+    (node) =>
+      ts.isExpressionStatement(node) &&
+      ts.isStringLiteral(node.expression) &&
+      node.expression.text === "use client",
+  );
+  if (
+    file.startsWith("app/") ||
+    (file.startsWith("features/") && !file.includes("/server/")) ||
+    file.startsWith("shared/")
+  ) {
+    function checkPersistenceNames(node) {
+      if (
+        (ts.isIdentifier(node) || ts.isStringLiteral(node)) &&
+        /^Tbl_/.test(node.text)
+      )
+        errors.push(
+          `${file}: persistence name in an upper layer (${node.text})`,
+        );
+      ts.forEachChild(node, checkPersistenceNames);
+    }
+    ts.forEachChild(ast, checkPersistenceNames);
+  }
   for (const node of ast.statements) {
     if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node))
       continue;
@@ -45,10 +68,10 @@ for (const file of files) {
       /shared\/(validation|contracts|table|forms)\//.test(file);
     if (
       pure &&
-      !typeOnly &&
-      /(?:\/actions$|\/server(?:\/|$)|^next(?:\/|$)|generated\/prisma)/.test(
-        specifier,
-      )
+      (/(?:\/actions$|\/server(?:\/|$)|generated\/prisma)/.test(
+        target ?? specifier,
+      ) ||
+        (!typeOnly && /^next(?:\/|$)/.test(specifier)))
     )
       errors.push(`${file}: pure code depends on ${specifier}`);
     if (
@@ -58,15 +81,21 @@ for (const file of files) {
     )
       errors.push(`${file}: shared code depends on ${target}`);
     if (
-      file.includes("/components/") &&
+      (file.includes("/components/") || isClient) &&
       target &&
       (/^server\/db\//.test(target) ||
-        /\/server\//.test(target) ||
+        (/\/server\//.test(target) &&
+          !/^server\/(auth|time)\/actions$/.test(target)) ||
         /generated\/prisma/.test(target))
     )
       errors.push(`${file}: UI bypasses the action/DTO boundary (${target})`);
-    if (file.startsWith("server/") && target && /\/components\//.test(target))
-      errors.push(`${file}: infrastructure imports UI (${target})`);
+    if (
+      file.startsWith("server/") &&
+      target &&
+      /^(features|app)\//.test(target) &&
+      !target.startsWith("app/generated/")
+    )
+      errors.push(`${file}: infrastructure imports an upper layer (${target})`);
   }
   graph.set(file, edges);
   if (/features\/[^/]+\/server\/(create|read|update|delete)\.ts$/.test(file)) {

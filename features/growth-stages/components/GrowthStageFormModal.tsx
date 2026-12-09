@@ -15,7 +15,7 @@ import {
   updateGrowthStage,
 } from "@/features/growth-stages/actions";
 import type { GrowthStageRecord } from "@/features/growth-stages/types/record";
-import { getPlantVarieties } from "@/features/plant-varieties/actions";
+import { getVarietyOptions } from "@/features/plant-varieties/actions";
 import Modal from "@/shared/components/FormModal";
 import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm } from "@/shared/forms/submit";
@@ -95,8 +95,7 @@ export default function GrowthStageFormModal({
 
   const getVarityOptions = async (isCurrent: () => boolean) => {
     setVarityLoading(true);
-    // Note: getPlantVarieties returns formatted objects with decimal conversions, but base struct has ID and VarietyName
-    const varities = await getPlantVarieties();
+    const varities = await getVarietyOptions();
     const options = varities.map((v) => ({
       label: v.VarietyName || "بدون نام",
       value: v.ID,

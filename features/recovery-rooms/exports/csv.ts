@@ -12,13 +12,12 @@ export const headers = [
 
 export const recoveryRoomCSVData = (data: RecoveryRoomListItem[]) => {
   return data.map((item) => {
-    const op = item.Tbl_GraftingOperation;
-    const customer =
-      op?.Tbl_Orders?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+    const op = item.operation;
+    const customer = op?.order?.customer;
 
     return {
       ID: item.ID,
-      OrderCode: op?.Tbl_Orders?.OrderCode || "—",
+      OrderCode: op?.order?.OrderCode || "—",
       CustomerName: customer
         ? `${customer.FirstName} ${customer.LastName}`
         : "—",

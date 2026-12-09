@@ -1,6 +1,6 @@
-import type { getSuppliers } from "@/features/suppliers/actions";
+import type { SupplierDTO } from "../types";
 
-export type SupplierRawArray = Awaited<ReturnType<typeof getSuppliers>>;
+export type SupplierRawArray = SupplierDTO[];
 
 export type SupplierFlattened = SupplierRawArray[number];
 

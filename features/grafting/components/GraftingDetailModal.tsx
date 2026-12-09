@@ -27,7 +27,7 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
     <DetailModal
       open={open}
       onClose={onCancel}
-      title={`جزئیات عملیات پیوند - ${record.Tbl_Orders?.OrderCode || ""}`}
+      title={`جزئیات عملیات پیوند - ${record.order?.OrderCode || ""}`}
       icon={<ExperimentOutlined />}
       width={850}
     >
@@ -37,16 +37,16 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
           title="اطلاعات پایه و سفارش"
           icon={<BarcodeOutlined />}
           items={[
-            { label: "کد سفارش", value: record.Tbl_Orders?.OrderCode || "---" },
+            { label: "کد سفارش", value: record.order?.OrderCode || "---" },
             {
               label: "نام تکنسین",
-              value: record.Tbl_People
-                ? `${record.Tbl_People.FirstName} ${record.Tbl_People.LastName}`
+              value: record.technician
+                ? `${record.technician.FirstName} ${record.technician.LastName}`
                 : "---",
             },
             {
               label: "تعداد کارگران",
-              value: `${record.Tbl_GraftWorkers.length} نفر`,
+              value: `${record.workers.length} نفر`,
             },
             {
               label: "تاریخ پیوند",
@@ -98,7 +98,7 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
           ]}
         />
         {/* QR Code (If available) */}
-        {record.Tbl_Orders ? (
+        {record.order ? (
           <InfoCard
             title="کد QR سفارش"
             icon={<BarcodeOutlined />}
@@ -109,7 +109,7 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
                   <div className="flex items-center gap-4">
                     <div className="bg-white p-1 rounded-lg border border-slate-200">
                       <QRCodeCanvas
-                        value={publicOrderUrl(record.Tbl_Orders.ID)}
+                        value={publicOrderUrl(record.order.ID)}
                         size={64}
                       />
                     </div>
@@ -118,7 +118,7 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
                         کد رهگیری:
                       </span>
                       <span className="font-mono font-bold text-slate-700 text-lg">
-                        {record.Tbl_Orders?.OrderCode}
+                        {record.order?.OrderCode}
                       </span>
                     </div>
                   </div>
@@ -134,14 +134,14 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
         {/* Workers List - Full Width */}
         <div className="md:col-span-2">
           <InfoCard
-            title={`لیست پیوند‌زنان (${record.Tbl_GraftWorkers.length} نفر)`}
+            title={`لیست پیوند‌زنان (${record.workers.length} نفر)`}
             icon={<UsergroupAddOutlined />}
             items={[
               {
                 label: "",
                 value: (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 w-full mt-2">
-                    {record.Tbl_GraftWorkers.map((w, idx) => (
+                    {record.workers.map((w, idx) => (
                       <div
                         key={idx}
                         className="bg-slate-50 dark:bg-slate-700/50 px-3 py-2.5 rounded-xl text-sm border border-slate-100 dark:border-slate-600 flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
@@ -151,11 +151,11 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
                             {idx + 1}
                           </div>
                           <span className="text-slate-700 dark:text-slate-200 font-medium">
-                            {w.Tbl_People?.FirstName} {w.Tbl_People?.LastName}
+                            {w.person?.FirstName} {w.person?.LastName}
                           </span>
                         </div>
                         <span className="font-mono text-slate-400 bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md text-xs border border-slate-200 dark:border-slate-600">
-                          {w.Tbl_People?.PersonCode}
+                          {w.person?.PersonCode}
                         </span>
                       </div>
                     ))}

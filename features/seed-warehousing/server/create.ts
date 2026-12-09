@@ -4,6 +4,8 @@ import { requireSession } from "@/server/auth/require-session";
 import { parseInput } from "@/shared/validation/input";
 import { seedWarehousingInputSchema } from "../schema";
 
+import { resolveNaturalName } from "@/features/people/server/registry";
+import { transactionFields } from "./selection";
 import { prisma } from "@/server/db/prisma";
 import { revalidatePath } from "next/cache";
 
@@ -12,6 +14,7 @@ export async function createSeedWarehousing(input: unknown) {
     await requireSession();
     const data = parseInput(seedWarehousingInputSchema, input);
     const newTrx = await prisma.tbl_WarehousesTransaction.create({
+      select: transactionFields,
       data: {
         SeedPackageID: Number(data.SeedPackageID),
         WarehouseID: Number(data.WarehouseID),
@@ -19,7 +22,11 @@ export async function createSeedWarehousing(input: unknown) {
         PackageQuantity: Number(data.PackageQuantity),
         TransactionDate: data.TransactionDate ?? new Date(),
         DestinationType: data.DestinationType,
-        RecordedBy: data.RecordedBy,
+        RecordedBy: await resolveNaturalName(
+          prisma,
+          data.RecordedByPersonID,
+          "RecordedByPersonID",
+        ),
       },
     });
 

@@ -9,5 +9,4 @@ export type OrderRecord = {
   OrderCount: number | null;
   RootstockID: number | null;
   ScionID: number | null;
-  QRCode: Uint8Array | null;
 };

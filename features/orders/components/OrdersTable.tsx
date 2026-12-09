@@ -93,7 +93,7 @@ export default function OrdersTable({
       title: "نام مشتری",
       key: "Customer",
       render: (_: unknown, record: OrderDetails) => {
-        const p = record.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+        const p = record.customer;
         return p ? `${p.FirstName} ${p.LastName}` : "—";
       },
     },
@@ -101,7 +101,7 @@ export default function OrdersTable({
       title: "مدیر پروژه",
       key: "ProjectManager",
       render: (_: unknown, record: OrderDetails) => {
-        const p = record.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People;
+        const p = record.projectManager;
         return p ? `${p.FirstName} ${p.LastName}` : "—";
       },
     },
@@ -109,7 +109,7 @@ export default function OrdersTable({
       title: "نام مجری ",
       key: "Supplier",
       render: (_: unknown, record: OrderDetails) => {
-        const s = record.Tbl_suppliers;
+        const s = record.supplier;
         if (!s) return "—";
         return s.Legal ? s.CompanyName : `${s.FirstName} ${s.LastName}`;
       },

@@ -79,7 +79,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
       key: "OrderCode",
       render: (_: unknown, record: GraftingOperationWithDetails) => (
         <span className="font-semibold text-slate-700 dark:text-slate-200">
-          {record.Tbl_Orders?.OrderCode}
+          {record.order?.OrderCode}
         </span>
       ),
       searchable: true,
@@ -95,7 +95,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
       title: "تکنسین",
       key: "Technician",
       render: (_: unknown, record: GraftingOperationWithDetails) =>
-        `${record.Tbl_People?.FirstName} ${record.Tbl_People?.LastName}`,
+        `${record.technician?.FirstName} ${record.technician?.LastName}`,
     },
     {
       title: "سینی/حفره",
@@ -130,13 +130,13 @@ export default function GraftingTable({ initialData, formData }: Props) {
       key: "WorkerCount",
       render: (_: unknown, record: GraftingOperationWithDetails) => (
         <span className="badge bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 font-mono">
-          {record.Tbl_GraftWorkers.length}
+          {record.workers.length}
         </span>
       ),
       sorter: (
         a: GraftingOperationWithDetails,
         b: GraftingOperationWithDetails,
-      ) => a.Tbl_GraftWorkers.length - b.Tbl_GraftWorkers.length,
+      ) => a.workers.length - b.workers.length,
     },
     {
       title: "عملیات",
@@ -154,7 +154,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
               open: true,
               onClose: () => setDeleteModalOpen(null),
               id: record.ID,
-              name: `عملیات سفارش ${record.Tbl_Orders?.OrderCode}`,
+              name: `عملیات سفارش ${record.order?.OrderCode}`,
               deleteLoading: deleteModalLoading,
               onDelete: () => handleDelete(record.ID),
               msg: deleteModalMsg,

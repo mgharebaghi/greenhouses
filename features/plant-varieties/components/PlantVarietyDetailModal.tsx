@@ -38,9 +38,9 @@ export default function PlantVarietyDetailModal({
         icon={<ExperimentOutlined />}
         items={[
           { label: "واریته", value: data.VarietyName },
-          { label: "نام رایج", value: data.Tbl_Plants?.CommonName },
-          { label: "نام علمی", value: data.Tbl_Plants?.ScientificName },
-          { label: "خانواده", value: data.Tbl_Plants?.PlantFamily },
+          { label: "نام رایج", value: data.plant?.CommonName },
+          { label: "نام علمی", value: data.plant?.ScientificName },
+          { label: "خانواده", value: data.plant?.PlantFamily },
         ]}
       />
 

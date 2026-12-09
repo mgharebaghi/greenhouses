@@ -1,10 +1,5 @@
 import { formatPersianDate } from "@/shared/dates/calendar";
-import type { getStartSeedlingCycles } from "../actions";
 import { StartSeedlingCycle } from "../types";
-
-export type StartSeedlingCycleRawArray = Awaited<
-  ReturnType<typeof getStartSeedlingCycles>
->;
 
 export type StartSeedlingCycleFlattened = {
   ID: number;
@@ -26,9 +21,9 @@ export async function startSeedlingCycleCSVData(
   const data = source ?? [];
   return data.map((item) => ({
     ID: item.ID,
-    OrderCode: item.Tbl_Orders?.OrderCode || "",
+    OrderCode: item.order?.OrderCode || "",
     SeedType: item.SeedType ? "پیوندک" : "پایه",
-    GreenhouseName: item.Tbl_Greenhouses?.GreenhouseName || "",
+    GreenhouseName: item.greenhouse?.GreenhouseName || "",
     GerminationRoomExitDate: formatPersianDate(item.GerminationRoomExitDate, {
       fallback: "",
     }),

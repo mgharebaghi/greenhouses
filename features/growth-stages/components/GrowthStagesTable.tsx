@@ -51,7 +51,7 @@ export default function GrowthStagesTable(props: GrowthStagesTableProps) {
       width: 150,
       align: "center" as const,
       render: (_: unknown, record: GrowthStageDetails) =>
-        record.Tbl_plantVariety?.VarietyName,
+        record.variety?.VarietyName,
     },
     {
       title: "مرحله رشد",

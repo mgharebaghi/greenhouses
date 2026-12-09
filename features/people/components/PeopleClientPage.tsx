@@ -2,7 +2,7 @@
 
 import type { PersonActionResponse } from "@/features/people/types";
 import { useState } from "react";
-import { PeopleReadDTO } from "../schema";
+import type { PeopleReadDTO } from "../types";
 import PeopleTable from "./PeopleTable";
 import PersonFormModal from "./PersonFormModal";
 

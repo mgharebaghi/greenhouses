@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Worker Schema (Nested in Grafting Operation)
 export const graftingWorkerSchema = z.object({
-  PersonID: sqlInteger.positive(),
+  PersonID: sqlInteger.refine((id) => id !== 0, "یک پیوندزن انتخاب کنید."),
   // PersonCode is display-only
 });
 
@@ -28,7 +28,7 @@ export const createGraftingOperationSchema = z.object({
   GraftingStick: z.string().max(50),
 
   // Personnel
-  GraftingTechnicianID: sqlInteger.positive(),
+  TechnicianPersonID: sqlInteger.positive(),
 
   // Workers List
   Workers: z
@@ -41,3 +41,9 @@ export const createGraftingOperationSchema = z.object({
     )
     .optional(),
 });
+
+// Omission on edit preserves an existing historical technician.
+export const updateGraftingOperationSchema =
+  createGraftingOperationSchema.partial({
+    TechnicianPersonID: true,
+  });

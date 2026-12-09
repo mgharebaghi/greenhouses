@@ -76,7 +76,7 @@ export default function RecoveryRoomFormModal({
     CustomerName: string;
     GraftingDate: string;
     TrayNumber: string | number;
-    Workers: RecoveryGraftingOpDTO["Tbl_GraftWorkers"];
+    Workers: RecoveryGraftingOpDTO["workers"];
   } | null>(null);
 
   const isEditMode = !!data;
@@ -87,10 +87,10 @@ export default function RecoveryRoomFormModal({
       const ops = await getGraftingOperationsForDropdown();
       if (!isCurrent()) return;
       // If edit mode and current Op isn't in ops (because it already has a recovery room), we manually inject it
-      if (isEditMode && data && data.Tbl_GraftingOperation) {
+      if (isEditMode && data && data.operation) {
         const exists = ops.find((o) => o.ID === data.GraftingOperationID);
         if (!exists) {
-          setGraftingOps([data.Tbl_GraftingOperation, ...ops]);
+          setGraftingOps([data.operation, ...ops]);
           return;
         }
       }
@@ -101,14 +101,13 @@ export default function RecoveryRoomFormModal({
       cancelOptions = loadFormOptions(fetchOptions, setMessage);
       setMessage(null);
       if (isEditMode && data) {
-        const op = data.Tbl_GraftingOperation;
-        const customer =
-          op?.Tbl_Orders?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+        const op = data.operation;
+        const customer = op?.order?.customer;
         const customerName = customer
           ? `${customer.FirstName} ${customer.LastName}`
           : "—";
 
-        const workersArr = op?.Tbl_GraftWorkers || [];
+        const workersArr = op?.workers || [];
 
         form.setFieldsValue({
           GraftingOperationID: data.GraftingOperationID,
@@ -122,7 +121,7 @@ export default function RecoveryRoomFormModal({
 
         setSelectedOpDetails({
           OrderID: op?.OrderID ?? null,
-          OrderCode: op?.Tbl_Orders?.OrderCode || "—",
+          OrderCode: op?.order?.OrderCode || "—",
           CustomerName: customerName,
           GraftingDate: op?.GraftingDate
             ? formatPersianDate(op.GraftingDate)
@@ -141,24 +140,23 @@ export default function RecoveryRoomFormModal({
   const handleOpChange = (value: number) => {
     const op = graftingOps.find((o) => o.ID === value);
     if (op) {
-      const customer =
-        op.Tbl_Orders?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+      const customer = op.order?.customer;
       const customerName = customer
         ? `${customer.FirstName} ${customer.LastName}`
         : "—";
 
       setSelectedOpDetails({
         OrderID: op.OrderID ?? null,
-        OrderCode: op.Tbl_Orders?.OrderCode || "—",
+        OrderCode: op.order?.OrderCode || "—",
         CustomerName: customerName,
         GraftingDate: formatPersianDate(op.GraftingDate),
         TrayNumber: op.TrayNumber || "—",
-        Workers: op.Tbl_GraftWorkers || [],
+        Workers: op.workers || [],
       });
 
       form.setFieldsValue({
         RecoveryEntryDate: op.GraftingDate ?? null,
-        WorkersLoss: (op.Tbl_GraftWorkers || []).map((w) => ({
+        WorkersLoss: (op.workers || []).map((w) => ({
           ID: w.ID,
           LossPerWorker: 0, // Default to 0 when newly selected
         })),
@@ -222,7 +220,7 @@ export default function RecoveryRoomFormModal({
 
   const opOptions = graftingOps.map((op) => ({
     value: op.ID,
-    label: op.Tbl_Orders?.OrderCode || `بدون کد (${op.ID})`,
+    label: op.order?.OrderCode || `بدون کد (${op.ID})`,
   }));
 
   return (
@@ -352,7 +350,7 @@ export default function RecoveryRoomFormModal({
                 <div className="flex flex-col gap-2">
                   {fields.map(({ key, name, ...restField }, idx) => {
                     const workerData = selectedOpDetails?.Workers?.[idx];
-                    const person = workerData?.Tbl_People;
+                    const person = workerData?.worker;
                     const fullName = person
                       ? `${person.FirstName} ${person.LastName}`
                       : "—";

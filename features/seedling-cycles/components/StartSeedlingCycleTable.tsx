@@ -4,7 +4,8 @@ import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
 
-import type { CycleGreenhouseOption, CycleOrderOption } from "../types";
+import type { CycleGreenhouseOption } from "../types";
+import type { ProductionOrderOption } from "@/features/orders/types/options";
 
 import { csvRows } from "@/shared/exports/csv";
 
@@ -24,7 +25,7 @@ import StartSeedlingCycleFormModal from "./StartSeedlingCycleFormModal";
 
 interface Props {
   data: StartSeedlingCycle[];
-  orders: CycleOrderOption[];
+  orders: ProductionOrderOption[];
   greenhouses: CycleGreenhouseOption[];
 }
 
@@ -88,7 +89,7 @@ export default function StartSeedlingCycleTable({
       key: "OrderCode",
       render: (_: unknown, record: StartSeedlingCycle) => (
         <span className="font-semibold text-slate-700 dark:text-slate-200">
-          {record.Tbl_Orders?.OrderCode}
+          {record.order?.OrderCode}
         </span>
       ),
       searchable: true,
@@ -101,18 +102,16 @@ export default function StartSeedlingCycleTable({
         renderSeedInfo(
           record.SeedType,
           (record.SeedType
-            ? record.Tbl_Orders
-                ?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-            : record.Tbl_Orders
-                ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-          )?.Tbl_plantVariety,
+            ? record.order?.scionPackage
+            : record.order?.rootstockPackage
+          )?.variety,
         ),
     },
     {
       title: "نام گلخانه",
       key: "GreenhouseName",
       render: (_: unknown, record: StartSeedlingCycle) =>
-        record.Tbl_Greenhouses?.GreenhouseName,
+        record.greenhouse?.GreenhouseName,
     },
     {
       title: "نام سالن",

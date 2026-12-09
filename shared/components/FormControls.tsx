@@ -13,6 +13,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -37,19 +38,81 @@ export const FormSubmission = createContext<{
   retry: () => void;
 } | null>(null);
 
+const invalidNumberMessage =
+  "عدد معتبر وارد کنید. برای اعشار از نقطه یا «٫» استفاده کنید.";
+
 export function InputNumber<T extends string | number = number>({
   decimalSeparator = "٫",
   parser,
+  changeOnBlur = true,
+  onInputCapture,
+  onCompositionEnd,
+  onKeyDown,
+  onChange,
+  status,
   ...props
 }: ComponentProps<typeof AntInputNumber<T>> & InputNumberProps<T>) {
+  const [invalid, setInvalid] = useState(false);
+  const invalidInput = useRef<HTMLInputElement | null>(null);
+
+  function clearInvalidInput() {
+    if (!invalidInput.current) return;
+    invalidInput.current.setCustomValidity("");
+    invalidInput.current = null;
+    setInvalid(false);
+  }
+
+  useEffect(clearInvalidInput, [props.value, decimalSeparator, parser]);
+
+  function validateInput(input: HTMLInputElement) {
+    if (
+      parser ||
+      normalizeNumericInput(input.value, decimalSeparator) !== null
+    ) {
+      clearInvalidInput();
+      return;
+    }
+    input.setCustomValidity(invalidNumberMessage);
+    invalidInput.current = input;
+    setInvalid(true);
+  }
+
   return (
     <AntInputNumber<T>
       {...props}
+      status={invalid ? "error" : status}
+      aria-invalid={invalid || props["aria-invalid"]}
       decimalSeparator={decimalSeparator}
       parser={
         parser ??
-        ((value) => normalizeNumericInput(value, decimalSeparator) as T)
+        ((value) =>
+          (normalizeNumericInput(value, decimalSeparator) ?? NaN) as T)
       }
+      // Ant Design restores the last valid value on blur or Enter. Keep the
+      // draft visible and let the form's native validation block submission.
+      changeOnBlur={changeOnBlur && !invalid}
+      onInputCapture={(event) => {
+        if (!(event.nativeEvent as InputEvent).isComposing) {
+          validateInput(event.currentTarget);
+        }
+        onInputCapture?.(event);
+      }}
+      onCompositionEnd={(event) => {
+        validateInput(event.currentTarget);
+        onCompositionEnd?.(event);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.currentTarget.validity.customError) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.currentTarget.reportValidity();
+        }
+        onKeyDown?.(event);
+      }}
+      onChange={(value) => {
+        clearInvalidInput();
+        onChange?.(value);
+      }}
     />
   );
 }

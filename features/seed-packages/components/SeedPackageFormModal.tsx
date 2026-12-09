@@ -11,14 +11,14 @@ import {
   Select,
   Switch,
 } from "@/shared/components/FormControls";
-import { getPlantVarieties } from "@/features/plant-varieties/actions";
+import { getVarietyOptions } from "@/features/plant-varieties/actions";
 import {
   createSeedPackage,
   getSeedPackageExpiration,
   updateSeedPackage,
 } from "@/features/seed-packages/actions";
-import { getSuppliers } from "@/features/suppliers/actions";
-import { supplierName } from "@/features/suppliers/domain/name";
+import { getSupplierOptions } from "@/features/suppliers/actions";
+import PersonSelect from "@/features/people/components/PersonSelect";
 import Modal from "@/shared/components/FormModal";
 import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
@@ -60,7 +60,7 @@ export default function SeedPackageInsUpModal({
   } | null>(null);
 
   const [suppliers, setSuppliers] = useState<
-    { value: number; label: string }[]
+    Awaited<ReturnType<typeof getSupplierOptions>>
   >([]);
   const [varieties, setVarieties] = useState<
     { value: number; label: string }[]
@@ -151,18 +151,13 @@ export default function SeedPackageInsUpModal({
 
   const fetchOptions = async (isCurrent: () => boolean) => {
     const [suppliersData, varietiesData] = await Promise.all([
-      getSuppliers(),
-      getPlantVarieties(),
+      getSupplierOptions(),
+      getVarietyOptions(),
     ]);
 
     if (suppliersData) {
       if (!isCurrent()) return;
-      setSuppliers(
-        suppliersData.map((s) => ({
-          value: s.ID,
-          label: supplierName(s),
-        })),
-      );
+      setSuppliers(suppliersData);
     }
 
     if (varietiesData) {
@@ -255,11 +250,9 @@ export default function SeedPackageInsUpModal({
             }
             className="mb-0"
           >
-            <Select
-              options={suppliers}
+            <PersonSelect
+              people={suppliers}
               placeholder="انتخاب کنید"
-              showSearch
-              optionFilterProp="label"
 
               loading={suppliers.length === 0}
             />

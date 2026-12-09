@@ -30,8 +30,8 @@ export default function RecoveryRoomDetailModal({
 }: RecoveryRoomDetailModalProps) {
   if (!data) return null;
 
-  const op = data.Tbl_GraftingOperation;
-  const customer = op?.Tbl_Orders?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+  const op = data.operation;
+  const customer = op?.order?.customer;
   const customerName = customer
     ? `${customer.FirstName} ${customer.LastName}`
     : "—";
@@ -40,14 +40,14 @@ export default function RecoveryRoomDetailModal({
     <DetailModal
       open={open}
       onClose={onClose}
-      title={`جزئیات اتاق ریکاوری - ${op?.Tbl_Orders?.OrderCode || "—"}`}
+      title={`جزئیات اتاق ریکاوری - ${op?.order?.OrderCode || "—"}`}
       icon={<CheckCircleOutlined />}
       width={850}
     >
       <div className="flex flex-col gap-4">
         <DetailIdentity
           label="کد سفارش"
-          code={op?.Tbl_Orders?.OrderCode}
+          code={op?.order?.OrderCode}
           id={data.ID}
         >
           {op?.OrderID && (
@@ -60,7 +60,7 @@ export default function RecoveryRoomDetailModal({
             title="اطلاعات سفارش"
             icon={<ExperimentOutlined />}
             items={[
-              { label: "کد سفارش", value: op?.Tbl_Orders?.OrderCode || "—" },
+              { label: "کد سفارش", value: op?.order?.OrderCode || "—" },
               { label: "نام مشتری", value: customerName },
               {
                 label: "تعداد سینی",
@@ -95,18 +95,18 @@ export default function RecoveryRoomDetailModal({
         </div>
 
         {/* Workers List - Full Width */}
-        {op?.Tbl_GraftWorkers && op.Tbl_GraftWorkers.length > 0 && (
+        {op?.workers && op.workers.length > 0 && (
           <div className="w-full">
             <InfoCard
-              title={`جزئیات تلفات به تفکیک پیوندزن (${op.Tbl_GraftWorkers.length} نفر)`}
+              title={`جزئیات تلفات به تفکیک پیوندزن (${op.workers.length} نفر)`}
               icon={<UsergroupAddOutlined />}
               items={[
                 {
                   label: "",
                   value: (
                     <div className="flex flex-col gap-2 w-full mt-2">
-                      {op.Tbl_GraftWorkers.map((worker, idx) => {
-                        const person = worker.Tbl_People;
+                      {op.workers.map((worker, idx) => {
+                        const person = worker.worker;
                         const fullName = person
                           ? `${person.FirstName} ${person.LastName}`
                           : "—";

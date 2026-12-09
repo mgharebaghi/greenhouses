@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { nextPersonCode } from "../features/people/domain/person-code";
-import { personInputSchema, peopleReadDTO } from "../features/people/schema";
+import { personInputSchema } from "../features/people/schema";
+import { peopleReadDTO } from "../features/people/server/read-dto";
 import {
   assertWorkersBelongToOperation,
   prepareRecoveryInput,

@@ -1,7 +1,8 @@
-import { getAllSeedPackages } from "@/features/seed-packages/actions";
+import { getNaturalPersonNameOptions } from "@/features/people/actions";
+import { getSeedPackageOptions } from "@/features/seed-packages/actions";
 import { getAllSeedWarehousing } from "@/features/seed-warehousing/actions";
 import SeedWarehousingTable from "@/features/seed-warehousing/components/SeedWarehousingTable";
-import { getAllWarehouses } from "@/features/warehouses/actions";
+import { getWarehouseOptions } from "@/features/warehouses/actions";
 
 import type { Metadata } from "next";
 
@@ -10,10 +11,11 @@ export const metadata: Metadata = {
 };
 
 export default async function SeedWarehousingPage() {
-  const [data, seedPackages, warehouses] = await Promise.all([
+  const [data, seedPackages, warehouses, recorders] = await Promise.all([
     getAllSeedWarehousing(),
-    getAllSeedPackages(),
-    getAllWarehouses(),
+    getSeedPackageOptions(),
+    getWarehouseOptions(),
+    getNaturalPersonNameOptions(),
   ]);
 
   return (
@@ -22,6 +24,7 @@ export default async function SeedWarehousingPage() {
         data={data}
         seedPackages={seedPackages}
         warehouses={warehouses}
+        recorders={recorders}
       />
     </div>
   );

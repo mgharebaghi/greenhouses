@@ -6,8 +6,8 @@ import {
   FormItem,
   Input,
   InputNumber,
-  Select,
 } from "@/shared/components/FormControls";
+import PersonSelect from "@/features/people/components/PersonSelect";
 import {
   createWarehouse,
   getWarehouseManagerOptions,
@@ -74,10 +74,10 @@ export default function WarehousesInsUpModal({
           if (!isCurrent()) return;
           setManagers(options);
           const matches = options.filter(
-            (option) => option.name === data?.WarehouseManagerName?.trim(),
+            (option) => option.label === data?.WarehouseManagerName?.trim(),
           );
           if (matches.length === 1)
-            form.setFieldValue("WarehouseManagerID", matches[0].value);
+            form.setFieldValue("WarehouseManagerID", matches[0].id);
         },
         setMessage,
         () => setManagersLoading(false),
@@ -253,11 +253,9 @@ export default function WarehousesInsUpModal({
             }
             className="mb-0"
           >
-            <Select
+            <PersonSelect
               allowClear
-              showSearch
-              optionFilterProp="label"
-              options={managers}
+              people={managers}
               loading={managersLoading}
               disabled={managersLoading || internalLoading}
               placeholder={

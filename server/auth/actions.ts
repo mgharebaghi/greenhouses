@@ -5,9 +5,13 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CreateSession, DeleteSession, ReadSession } from "./session";
-import { signInInputSchema } from "@/features/auth/schema";
+import { signInInputSchema } from "./schema";
 import { parseInput } from "@/shared/validation/input";
 import { actionError, readError } from "../actions/errors";
+import {
+  databaseUnavailableMessage,
+  isDatabaseUnavailable,
+} from "../db/availability";
 
 export type SignInResult = {
   status: "ok" | "error";
@@ -18,26 +22,6 @@ export type SignInResult = {
 type User = {
   username: string;
 };
-
-const databaseUnavailableMessage =
-  "ارتباط با پایگاه داده برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.";
-
-function isDatabaseUnavailable(error: unknown) {
-  if (!(error instanceof Error)) return false;
-  const code =
-    "errorCode" in error && error.errorCode != null
-      ? error.errorCode
-      : "code" in error
-        ? error.code
-        : undefined;
-  return (
-    code === "P1001" ||
-    code === "P1002" ||
-    (error.name === "PrismaClientInitializationError" &&
-      code == null &&
-      error.message.includes("Can't reach database server"))
-  );
-}
 
 export async function signIn(input: unknown): Promise<SignInResult> {
   try {
@@ -81,9 +65,6 @@ export async function signIn(input: unknown): Promise<SignInResult> {
 
     return { status: "ok", user: { username: user.Username } };
   } catch (error) {
-    if (isDatabaseUnavailable(error)) {
-      return { status: "error", message: databaseUnavailableMessage };
-    }
     return actionError(error);
   }
 }
@@ -93,7 +74,7 @@ export async function requireAuth(route: string) {
   try {
     session = await ReadSession();
   } catch (error) {
-    if (route === "/" && isDatabaseUnavailable(error)) {
+    if (isDatabaseUnavailable(error)) {
       return databaseUnavailableMessage;
     }
     throw readError(error);

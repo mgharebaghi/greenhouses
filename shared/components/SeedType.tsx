@@ -30,7 +30,7 @@ export function renderSeedType(value: boolean | null | undefined) {
 }
 
 function renderVariety(variety: SeedVariety | null | undefined) {
-  const plant = variety?.Tbl_Plants?.CommonName?.trim();
+  const plant = variety?.plant?.CommonName?.trim();
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm [overflow-wrap:anywhere]">
       <bdi>{variety?.VarietyName || "—"}</bdi>

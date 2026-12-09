@@ -23,8 +23,7 @@ import {
   updatePlantVariety,
 } from "@/features/plant-varieties/actions";
 import type { PlantVarietyRecord } from "@/features/plant-varieties/types/record";
-import { getPlants } from "@/features/plants/actions";
-import type { PlantRecord } from "@/features/plants/types/record";
+import { getPlantOptions as loadPlantOptions } from "@/features/plants/actions";
 
 import { useEffect, useState } from "react";
 import type { PlantVarietyDTO } from "../types";
@@ -78,7 +77,7 @@ export default function VarietyFormModal({
 
   const getPlantOptions = async (isCurrent: () => boolean) => {
     setSelectLoading(true);
-    const plants: PlantRecord[] = await getPlants();
+    const plants = await loadPlantOptions();
     const options = (plants || []).map((p) => ({
       label: p.CommonName || "بدون نام",
       value: p.ID,

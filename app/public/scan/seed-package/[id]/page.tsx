@@ -1,5 +1,5 @@
 import { formatPersianDate } from "@/shared/dates/calendar";
-import { getSeedPackageById } from "@/features/seed-packages/server/queries";
+import { getPublicSeedPackageById } from "@/features/seed-packages/server/queries";
 import { supplierName } from "@/features/suppliers/domain/name";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { publicSeedPackageUrl } from "@/shared/config/public-urls";
@@ -12,7 +12,7 @@ export default async function PublicSeedPackagePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const pkg = await getSeedPackageById(Number(id));
+  const pkg = await getPublicSeedPackageById(Number(id));
 
   if (!pkg) {
     return notFound();
@@ -39,12 +39,10 @@ export default async function PublicSeedPackagePage({
 
           <div className="w-full space-y-4">
             <InfoRow label="شماره سریال" value={pkg.SerialNumber} />
-            <InfoRow label="واریته" value={pkg.Tbl_plantVariety?.VarietyName} />
+            <InfoRow label="واریته" value={pkg.variety?.VarietyName} />
             <InfoRow
               label="تولید کننده"
-              value={
-                pkg.Tbl_suppliers ? supplierName(pkg.Tbl_suppliers) : undefined
-              }
+              value={pkg.supplier ? supplierName(pkg.supplier) : undefined}
             />
             <InfoRow
               label="تعداد بذر"

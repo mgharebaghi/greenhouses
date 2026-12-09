@@ -25,9 +25,7 @@ export async function greenhousesCSVData(
     ConstructionDate: item.ConstructionDate
       ? formatPersianDate(item.ConstructionDate)
       : null,
-    Owner: item.Tbl_People
-      ? `${item.Tbl_People.FirstName} ${item.Tbl_People.LastName}`
-      : "",
+    Owner: item.owner ? `${item.owner.FirstName} ${item.owner.LastName}` : "",
     GreenhouseAddress: item.GreenhouseAddress,
     IsActive: item.IsActive ? "فعال" : "غیرفعال",
     Notes: item.Notes,

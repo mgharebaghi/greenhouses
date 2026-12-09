@@ -10,12 +10,6 @@ const personIdentitySelect = {
   LastName: true,
 } satisfies Prisma.Tbl_People_CompaniesSelect;
 
-export const supplierPersonOptionsSelect = {
-  ID: true,
-  PersonCode: true,
-  ...personIdentitySelect,
-} satisfies Prisma.Tbl_People_CompaniesSelect;
-
 export const supplierIdentitySelect = {
   CompanyName: true,
   FirstName: true,
@@ -31,7 +25,7 @@ export function serializeSupplier<T extends SupplierIdentityRow>(supplier: T) {
   const { Tbl_People_Companies: person, ...fields } = supplier;
   return {
     ...fields,
-    Legal: person ? person.Legal === true : null,
+    Legal: person?.Legal ?? null,
     CompanyName: fields.CompanyName || person?.CompanyName || null,
     FirstName:
       person && person.Legal !== true ? person.FirstName : fields.FirstName,
@@ -53,9 +47,13 @@ export async function prepareSupplierWrite(
       People_CompaniesID: ["شخص انتخاب‌شده دیگر موجود نیست."],
     });
 
-  return {
-    ...input,
-    FirstName: person.Legal === true ? input.FirstName : null,
-    LastName: person.Legal === true ? input.LastName : null,
-  };
+  const { PersonKind, ...fields } = input;
+  if (PersonKind !== undefined && person.Legal !== (PersonKind === "legal")) {
+    throw new InputValidationError({
+      People_CompaniesID: ["شخص را مطابق نوع انتخاب‌شده از فهرست انتخاب کنید."],
+    });
+  }
+  return person.Legal === true
+    ? fields
+    : { ...fields, FirstName: null, LastName: null };
 }

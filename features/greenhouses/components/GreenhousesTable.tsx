@@ -63,8 +63,8 @@ export default function GreenhousesTable({
       key: "OwnerID",
       render: (val: number, record: GreenhouseDetails) => (
         <span className="text-slate-600">
-          {record.Tbl_People
-            ? `${record.Tbl_People.FirstName} ${record.Tbl_People.LastName}`
+          {record.owner
+            ? `${record.owner.FirstName} ${record.owner.LastName}`
             : val}
         </span>
       ),
@@ -227,8 +227,8 @@ export default function GreenhousesTable({
                 },
                 {
                   label: "مالک",
-                  value: viewRecord.Tbl_People
-                    ? `${viewRecord.Tbl_People.FirstName} ${viewRecord.Tbl_People.LastName}`
+                  value: viewRecord.owner
+                    ? `${viewRecord.owner.FirstName} ${viewRecord.owner.LastName}`
                     : "—",
                 },
               ]}

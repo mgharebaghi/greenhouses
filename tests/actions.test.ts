@@ -3,6 +3,8 @@ import { test } from "node:test";
 import bcrypt from "bcryptjs";
 import fs from "node:fs";
 import ts from "typescript";
+import type { GraftingListResponse } from "../features/grafting/types";
+import type { SeedPlantingDetails } from "../features/seed-planting/types/details";
 import { createServerLoader } from "./helpers/server-loader";
 
 type Result = {
@@ -98,13 +100,38 @@ test("an unreachable session database keeps the login page available and blocks 
 
   const notice = await requireAuth("/");
   assert.match(notice ?? "", /ارتباط با پایگاه داده برقرار نشد/);
-  await assert.rejects(requireAuth("/dashboard"), {
-    message: "دریافت اطلاعات انجام نشد. لطفاً دوباره تلاش کنید.",
-  });
+  assert.equal(await requireAuth("/dashboard"), notice);
   const login = auth.signIn as Action;
   const result = await login({ username: "admin", password: "password" });
   assert.equal(result.status, "error");
   assert.equal(result.message, notice);
+});
+
+test("known Prisma connection and pool failures during auth return a safe dashboard message", async () => {
+  for (const code of ["P1001", "P1002", "P1017", "P2024"]) {
+    let queries = 0;
+    const { load } = createServerLoader(
+      {
+        session: {
+          findFirst: async () => {
+            queries++;
+            throw Object.assign(new Error("PRIVATE_SQL_ENDPOINT"), { code });
+          },
+        },
+      },
+      undefined,
+      {
+        cookies: () => ({ get: () => ({ value: "csn_test.secret" }) }),
+      },
+    );
+    const requireAuth = load("@/server/auth/actions").requireAuth as (
+      route: string,
+    ) => Promise<string | undefined>;
+    const notice = await requireAuth("/dashboard");
+    assert.match(notice ?? "", /ارتباط با پایگاه داده برقرار نشد/);
+    assert.doesNotMatch(notice ?? "", /PRIVATE_SQL_ENDPOINT/);
+    assert.equal(queries, 1);
+  }
 });
 
 test("plant variety mutations revalidate the dashboard page after saving", async () => {
@@ -187,8 +214,14 @@ test("warehouse managers are selected by numeric ID and validated as natural peo
   assert.equal(writes[1].WarehouseManagerName, null);
   assert.equal((await update(1, base)).status, "ok");
   assert.equal(writes[2].WarehouseManagerName, undefined);
+  assert.equal(
+    (await update(1, { ...base, WarehouseManagerID: 7 })).status,
+    "ok",
+  );
+  assert.equal(writes[3].WarehouseManagerName, "علی نمونه");
   assert.deepEqual(lookups, [
     { ID: 8, Legal: false },
+    { ID: 7, Legal: false },
     { ID: 7, Legal: false },
   ]);
 });
@@ -197,6 +230,7 @@ test("seed package expiration is previewed and saved by the server in the produc
   const writes: {
     ExpirationDate?: Date | null;
     ProductionDate?: Date | null;
+    SupplierID?: number | null;
   }[] = [];
   const seedPackages = {
     create: async ({ data }: { data: (typeof writes)[number] }) => {
@@ -221,7 +255,7 @@ test("seed package expiration is previewed and saved by the server in the produc
     .updateSeedPackage as Action;
   const preview = loader.load("@/features/seed-packages/server/read")
     .getSeedPackageExpiration as (input: unknown) => Promise<string>;
-  const base = { CropVariety: 1, SerialNumber: "001" };
+  const base = { CropVariety: 1, SerialNumber: "001", SupplierID: 14 };
   const gregorian = {
     ...base,
     ProductionDate: "2024-02-29",
@@ -236,6 +270,7 @@ test("seed package expiration is previewed and saved by the server in the produc
 
   assert.equal(await preview(gregorian), "2025-02-28");
   assert.equal((await create(gregorian)).status, "ok");
+  assert.equal(writes[0].SupplierID, 14);
   assert.equal(
     writes[0].ExpirationDate?.toISOString(),
     "2025-02-28T00:00:00.000Z",
@@ -246,7 +281,8 @@ test("seed package expiration is previewed and saved by the server in the produc
   );
   assert.equal(writes[1].ExpirationDate, undefined);
   assert.equal(await preview(persian), "2026-03-20");
-  assert.equal((await update(12, persian)).status, "ok");
+  assert.equal((await update(12, { ...persian, SupplierID: 16 })).status, "ok");
+  assert.equal(writes[2].SupplierID, 16);
   assert.equal(
     writes[2].ExpirationDate?.toISOString(),
     "2026-03-20T00:00:00.000Z",
@@ -256,6 +292,69 @@ test("seed package expiration is previewed and saved by the server in the produc
     "ok",
   );
   assert.equal(writes[3].ExpirationDate, null);
+});
+
+test("seed package list recovers when the first database connection closes", async () => {
+  let reads = 0;
+  const connectionClosed = Object.assign(
+    new Error("Server has closed the connection."),
+    { code: "P1017" },
+  );
+  const loader = createServerLoader({
+    tbl_SeedPackage: {
+      findMany: async () => {
+        if (++reads === 1) throw connectionClosed;
+        return [
+          {
+            ID: 12,
+            SerialNumber: "SEED-12",
+            Tbl_suppliers: null,
+            Tbl_plantVariety: null,
+            WeightGram: "0",
+          },
+        ];
+      },
+    },
+  });
+  const getList = loader.load("@/features/seed-packages/actions")
+    .getAllSeedPackages as () => Promise<unknown[]>;
+  assert.deepEqual(await getList(), [
+    {
+      ID: 12,
+      SerialNumber: "SEED-12",
+      supplier: null,
+      variety: null,
+      WeightGram: 0,
+    },
+  ]);
+  assert.equal(reads, 2);
+});
+
+test("seed package list keeps its public error and caps connection retries", async () => {
+  for (const [code, expectedReads] of [
+    ["P1017", 2],
+    ["P2024", 1],
+    ["P2021", 1],
+  ] as const) {
+    let reads = 0;
+    const loader = createServerLoader({
+      tbl_SeedPackage: {
+        findMany: async () => {
+          reads++;
+          throw Object.assign(new Error("PRIVATE_DATABASE_ERROR"), { code });
+        },
+      },
+    });
+    const getList = loader.load("@/features/seed-packages/actions")
+      .getAllSeedPackages as () => Promise<unknown[]>;
+    await assert.rejects(getList(), {
+      message:
+        code === "P2021"
+          ? "دریافت اطلاعات انجام نشد. لطفاً دوباره تلاش کنید."
+          : "ارتباط با پایگاه داده برقرار نشد. لطفاً کمی بعد دوباره تلاش کنید.",
+    });
+    assert.equal(reads, expectedReads);
+  }
 });
 
 test("every private feature action blocks anonymous access before touching Prisma", async () => {
@@ -549,9 +648,14 @@ test("supplier writes use the linked person's type and preserve text identifiers
   assert.ok(wrongTypes.fieldErrors?.ContactTel);
   const missingPerson = await create({ ...input, People_CompaniesID: 99 });
   assert.ok(missingPerson.fieldErrors?.People_CompaniesID);
+  const mismatchedType = await create({ ...input, PersonKind: "legal" });
+  assert.ok(mismatchedType.fieldErrors?.People_CompaniesID);
   assert.equal(writes.length, 0);
 
-  assert.equal((await create({ ...input, Legal: true })).status, "ok");
+  assert.equal(
+    (await create({ ...input, Legal: true, PersonKind: "natural" })).status,
+    "ok",
+  );
   assert.equal(writes[0].People_CompaniesID, 31);
   assert.equal(writes[0].FirstName, null);
   assert.equal(writes[0].LastName, null);
@@ -559,18 +663,47 @@ test("supplier writes use the linked person's type and preserve text identifiers
   assert.equal(writes[0].ContactTel, "02100000000");
   assert.equal(writes[0].LicenseNumber, "0012");
   assert.equal("Legal" in writes[0], false);
+  assert.equal("PersonKind" in writes[0], false);
+
+  const legalInput = {
+    ...input,
+    People_CompaniesID: 32,
+    PersonKind: "legal",
+    FirstName: "  مهسا  ",
+    LastName: "  مدیر  ",
+  };
+  assert.ok(
+    (await create({ ...legalInput, FirstName: "آ".repeat(151) })).fieldErrors
+      ?.FirstName,
+  );
+  assert.equal(writes.length, 1);
+  assert.equal((await create(legalInput)).status, "ok");
+  assert.equal(writes[1].FirstName, "مهسا");
+  assert.equal(writes[1].LastName, "مدیر");
+  const mismatchedUpdate = await update({
+    id: 1,
+    data: { ...legalInput, People_CompaniesID: 31 },
+  });
+  assert.ok(mismatchedUpdate.fieldErrors?.People_CompaniesID);
+  assert.equal(writes.length, 2);
 
   assert.equal(
     (
       await update({
         id: 1,
-        data: { ...input, People_CompaniesID: 32, Legal: false },
+        data: { ...legalInput, FirstName: "سارا", LastName: " " },
       })
     ).status,
     "ok",
   );
-  assert.equal(writes[1].FirstName, "علی");
-  assert.equal(writes[1].LastName, "نمونه");
+  assert.equal(writes[2].FirstName, "سارا");
+  assert.equal(writes[2].LastName, null);
+  assert.equal(
+    (await update({ id: 1, data: { ...input, PersonKind: "natural" } })).status,
+    "ok",
+  );
+  assert.equal(writes[3].FirstName, null);
+  assert.equal(writes[3].LastName, null);
 });
 
 test("unavailable recovery storage blocks reads and all writes without touching Prisma", async () => {
@@ -615,11 +748,121 @@ test("unavailable recovery storage blocks reads and all writes without touching 
   assert.equal(accesses, 0);
 });
 
-test("grafting worker writes use only columns present in the introspected database", async () => {
+const graftingInput = {
+  OrderID: 1,
+  ColdRoomExitDate: new Date("2026-10-01"),
+  GraftingDate: new Date("2026-10-02"),
+  TrayNumber: 1,
+  CellPerTrayNumber: 10,
+  CellHeight: 5,
+  TrayMaterial: "",
+  PlantingBed: "",
+  GraftingClamp: "",
+  GraftingStick: "",
+};
+
+test("grafting form uses registry people and restricts only the technician list to the grafting post", async () => {
+  const legacy = [
+    {
+      ID: 8,
+      FirstName: "Old",
+      LastName: "Person",
+      NationalCode: "0012345678",
+      PersonCode: "5",
+    },
+  ];
+  const loader = createServerLoader({
+    tbl_Orders: { findMany: async () => [] },
+    tbl_People: { findMany: async () => legacy },
+    tbl_PeoplePosts: {
+      findMany: async () => [
+        { ID: 1, PostName: "پيونـد‌زن" },
+        { ID: 2, PostName: "مدیر پروژه" },
+      ],
+    },
+    tbl_People_Companies: {
+      findMany: async ({ where }: { where: { PostID?: unknown } }) => {
+        assert.deepEqual(where, {
+          Legal: false,
+          ...(where.PostID ? { PostID: { in: [1] } } : {}),
+        });
+        return [
+          {
+            ID: 24,
+            Legal: false,
+            FirstName: "New",
+            LastName: "Grafting",
+            NationalCode: "۰۰۱۲۳۴۵۶۷۸",
+          },
+          {
+            ID: 25,
+            Legal: false,
+            FirstName: "Other",
+            LastName: "Grafting",
+            NationalCode: "0012345679",
+          },
+          ...(where.PostID
+            ? []
+            : [
+                { ID: 26, Legal: false, FirstName: "Worker", LastName: "Only" },
+              ]),
+        ];
+      },
+    },
+  });
+  const getFormData = loader.load("@/features/grafting/actions")
+    .getGraftingFormData as () => Promise<{
+    people: { id: number }[];
+    technicians: { id: number; legacyId: number | null; label: string }[];
+  }>;
+  const data = await getFormData();
+  assert.deepEqual(
+    data.people.map(({ id }) => id),
+    [24, 25, 26],
+  );
+  assert.deepEqual(
+    data.technicians.map(({ id, legacyId }) => [id, legacyId]),
+    [
+      [24, 8],
+      [25, null],
+    ],
+  );
+  assert.match(data.technicians[0].label, /New Grafting/);
+});
+
+test("grafting writes resolve the new technician identity and preserve legacy worker identifiers", async () => {
   let workers: unknown;
+  let technicianId: number | undefined;
   const tx = {
-    tbl_GraftingOperation: { create: async () => ({ ID: 7 }) },
+    tbl_People_Companies: {
+      findUnique: async ({ where }: { where: { ID: number } }) => {
+        if (where.ID === 33)
+          return { Legal: false, LegacyLink: { LegacyPersonID: 3 } };
+        assert.equal(where.ID, 22);
+        return {
+          Legal: false,
+          NationalCode: "۰۰۱۲۳۴۵۶۷۸",
+          Tbl_PeoplePosts: { PostName: "پیوند زن" },
+        };
+      },
+      findMany: async () => [],
+    },
+    tbl_People: {
+      findMany: async () => [{ ID: 2, NationalCode: "0012345678" }],
+    },
+    personRegistryLink: { create: async () => ({}) },
+    tbl_GraftingOperation: {
+      findUniqueOrThrow: async () => ({ OrderID: graftingInput.OrderID }),
+      create: async ({ data }: { data: { GraftingTechnicianID: number } }) => {
+        technicianId = data.GraftingTechnicianID;
+        return { ID: 7 };
+      },
+      update: async ({ data }: { data: { GraftingTechnicianID: number } }) => {
+        technicianId = data.GraftingTechnicianID;
+      },
+    },
     tbl_GraftWorkers: {
+      findMany: async () => [{ ID: 8, GraftWorkerID: 9 }],
       createMany: async ({ data }: { data: unknown }) => {
         workers = data;
       },
@@ -631,22 +874,125 @@ test("grafting worker writes use only columns present in the introspected databa
   });
   const create = loader.load("@/features/grafting/server/create")
     .createGraftingOperation as Action;
+  const update = loader.load("@/features/grafting/server/update")
+    .updateGraftingOperation as Action;
   const result = await create({
-    OrderID: 1,
-    ColdRoomExitDate: new Date("2026-10-01"),
-    GraftingDate: new Date("2026-10-02"),
-    TrayNumber: 1,
-    CellPerTrayNumber: 10,
-    CellHeight: 5,
-    TrayMaterial: "",
-    PlantingBed: "",
-    GraftingClamp: "",
-    GraftingStick: "",
-    GraftingTechnicianID: 2,
-    Workers: [{ PersonID: 3, LossPerWorker: 99 }],
+    ...graftingInput,
+    TechnicianPersonID: 22,
+    Workers: [{ PersonID: 33, LossPerWorker: 99 }],
   });
   assert.equal(result.status, "ok");
+  assert.equal(technicianId, 2);
   assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 3 }]);
+  technicianId = undefined;
+  workers = undefined;
+  assert.equal(
+    (
+      await update(7, {
+        ...graftingInput,
+        TechnicianPersonID: 22,
+        Workers: [{ PersonID: -9 }, { PersonID: 33 }],
+      })
+    ).status,
+    "ok",
+  );
+  assert.equal(technicianId, 2);
+  assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 3 }]);
+});
+
+test("new grafting technicians are linked atomically and unqualified or ambiguous selections never write", async () => {
+  let post = "مدیر";
+  let legacy: { ID: number; NationalCode: string }[] = [];
+  const writes: unknown[] = [];
+  const tx = {
+    tbl_People_Companies: {
+      findUnique: async () => ({
+        Legal: false,
+        PostID: 11,
+        FirstName: "New",
+        LastName: "Grafting",
+        PersonCode: "100",
+        NationalCode: "۰۰۱۲۳۴۵۶۷۸",
+        Tbl_PeoplePosts: { PostName: post },
+      }),
+      findMany: async () => [],
+    },
+    tbl_People: {
+      findMany: async () => legacy,
+      create: async ({ data }: { data: unknown }) => {
+        writes.push(data);
+        return { ID: 51 };
+      },
+    },
+    tbl_GraftingOperation: {
+      create: async ({ data }: { data: { GraftingTechnicianID: number } }) => {
+        writes.push(data.GraftingTechnicianID);
+        return { ID: 7 };
+      },
+    },
+    personRegistryLink: {
+      create: async ({ data }: { data: unknown }) => {
+        writes.push(data);
+      },
+    },
+  };
+  const loader = createServerLoader({
+    $transaction: async (
+      operation: (tx: unknown) => Promise<unknown>,
+      options: unknown,
+    ) => {
+      assert.deepEqual(options, { isolationLevel: "Serializable" });
+      return operation(tx);
+    },
+  });
+  const create = loader.load("@/features/grafting/server/create")
+    .createGraftingOperation as Action;
+  const input = { ...graftingInput, TechnicianPersonID: 12 };
+  assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
+  post = "پیوندزن";
+  legacy = [
+    { ID: 4, NationalCode: "0012345678" },
+    { ID: 12, NationalCode: "۰۰۱۲۳۴۵۶۷۸" },
+  ];
+  assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
+  assert.deepEqual(writes, []);
+  legacy = [];
+  assert.equal((await create(input)).status, "ok");
+  assert.deepEqual(writes, [
+    {
+      NationalCode: "0012345678",
+      FirstName: "New",
+      LastName: "Grafting",
+      PersonCode: "100",
+      PostID: 11,
+    },
+    { RegistryPersonID: 12, LegacyPersonID: 51 },
+    51,
+  ]);
+});
+
+test("editing operational fields preserves a historical technician when no replacement was selected", async () => {
+  const saved = { OrderID: graftingInput.OrderID, GraftingTechnicianID: 16 };
+  let written: unknown;
+  const loader = createServerLoader({
+    $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
+      operation({
+        tbl_GraftingOperation: {
+          findUniqueOrThrow: async () => saved,
+          update: async ({ data }: { data: unknown }) => {
+            written = data;
+          },
+        },
+        tbl_GraftWorkers: { findMany: async () => [] },
+      }),
+  });
+  const update = loader.load("@/features/grafting/server/update")
+    .updateGraftingOperation as Action;
+  assert.equal((await update(7, graftingInput)).status, "ok");
+  assert.equal(
+    (written as { GraftingTechnicianID?: number }).GraftingTechnicianID,
+    undefined,
+  );
 });
 
 test("warehouse updates persist zero quantity and false transaction type", async () => {
@@ -735,7 +1081,7 @@ test("private queries require a session; public QR queries keep working without 
   await assert.rejects(privateRead(1));
   assert.equal(reads, 0);
   const publicRead = loader.load("@/features/orders/server/queries")
-    .getOrderById as (id: number) => Promise<unknown>;
+    .getPublicOrderById as (id: number) => Promise<unknown>;
   assert.equal(await publicRead(1), null);
   assert.equal(reads, 1);
 });
@@ -753,4 +1099,594 @@ test("read actions report a public message when persistence fails", async () => 
   await assert.rejects(() => readPlants(), {
     message: "دریافت اطلاعات انجام نشد. لطفاً دوباره تلاش کنید.",
   });
+});
+
+test("production read contracts keep displayed relations and exclude unrelated contact data", async () => {
+  const person = {
+    ID: 14,
+    FirstName: "Test",
+    LastName: "Person",
+    PersonCode: "000014",
+    NationalCode: "1111111111",
+    PhoneNumber: "mock-phone",
+    EmailAddress: "mock-email",
+  };
+  type Selection = { [key: string]: true | { select: Selection } };
+  function project(
+    row: Record<string, unknown>,
+    selection: Selection,
+  ): Record<string, unknown> {
+    return Object.fromEntries(
+      Object.entries(selection).map(([key, field]) => {
+        const value = row[key];
+        if (field === true || value == null) return [key, value];
+        if (Array.isArray(value))
+          return [key, value.map((item) => project(item, field.select))];
+        return [key, project(value as Record<string, unknown>, field.select)];
+      }),
+    );
+  }
+  const loader = createServerLoader({
+    tbl_GraftingOperation: {
+      findMany: async ({ select }: { select: Selection }) => [
+        project(
+          {
+            ID: 1,
+            Tbl_Orders: {
+              ID: 2,
+              OrderCode: "O-2",
+              QRCode: new Uint8Array([1]),
+            },
+            Tbl_People: person,
+            Tbl_GraftWorkers: [
+              { ID: 3, GraftWorkerID: 14, Tbl_People: person },
+            ],
+          },
+          select,
+        ),
+      ],
+    },
+    tbl_SeedPlanting: {
+      findMany: async ({ select }: { select: Selection }) => [
+        project(
+          {
+            ID: 4,
+            SeedType: false,
+            PlantingDate: new Date("2026-07-01"),
+            Tbl_People: person,
+            Tbl_Greenhouses: { GreenhouseName: "GH" },
+            Tbl_Orders: {
+              OrderCode: "O-2",
+              Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: {
+                SerialNumber: "SN-5",
+                Tbl_plantVariety: {
+                  VarietyName: "V",
+                  Tbl_Plants: { CommonName: "Plant" },
+                },
+              },
+              Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: null,
+            },
+          },
+          select,
+        ),
+      ],
+    },
+  });
+  const getGrafting = loader.load("@/features/grafting/actions")
+    .getAllGraftingOperations as () => Promise<GraftingListResponse>;
+  const getPlanting = loader.load("@/features/seed-planting/actions")
+    .getSeedPlantings as () => Promise<SeedPlantingDetails[]>;
+  const grafting = (await getGrafting()).data?.[0];
+  const planting = (await getPlanting())[0];
+  assert.equal(grafting?.order?.OrderCode, "O-2");
+  assert.deepEqual(grafting?.workers[0].person, {
+    ID: 14,
+    FirstName: "Test",
+    LastName: "Person",
+    PersonCode: "000014",
+    NationalCode: "1111111111",
+  });
+  assert.deepEqual(planting.technician, {
+    FirstName: "Test",
+    LastName: "Person",
+  });
+  assert.equal(planting.PlantingDate, "2026-07-01T00:00:00.000Z");
+  assert.equal(planting.SeedType, false);
+  assert.equal(
+    planting.order?.rootstockPackage?.variety?.plant?.CommonName,
+    "Plant",
+  );
+  assert.equal(planting.order?.rootstockPackage?.SerialNumber, "SN-5");
+  assert.equal(planting.order?.scionPackage, null);
+  assert.doesNotMatch(
+    JSON.stringify({ grafting, planting }),
+    /Tbl_|QRCode|PhoneNumber|EmailAddress/,
+  );
+  assert.doesNotMatch(JSON.stringify(planting), /NationalCode/);
+});
+
+test("production order options use the linked customer name and expose only selection data", async () => {
+  const loader = createServerLoader({
+    tbl_Orders: {
+      findMany: async ({ select }: { select: Record<string, unknown> }) => {
+        assert.doesNotMatch(
+          JSON.stringify(select),
+          /NationalCode|PhoneNumber|Email|ProjectManager|Tbl_suppliers/,
+        );
+        return [
+          {
+            ID: 12,
+            OrderCode: "TEST",
+            OrderDate: new Date("2026-12-01"),
+            OrderCount: 0,
+            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
+              FirstName: "Legacy",
+              RegistryLink: {
+                RegistryPerson: { Legal: true, CompanyName: "شرکت نمونه" },
+              },
+            },
+            Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: {
+              Tbl_plantVariety: {
+                VarietyName: "Variety",
+                Tbl_Plants: { CommonName: "Plant" },
+              },
+            },
+            Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: null,
+          },
+        ];
+      },
+    },
+  });
+  const getOptions = loader.load("@/features/orders/actions")
+    .getProductionOrderOptions as () => Promise<unknown[]>;
+  assert.deepEqual(await getOptions(), [
+    {
+      ID: 12,
+      OrderCode: "TEST",
+      OrderCount: 0,
+      OrderDate: "2026-12-01T00:00:00.000Z",
+      customerName: "شرکت نمونه",
+      rootstockVariety: {
+        VarietyName: "Variety",
+        plant: { CommonName: "Plant" },
+      },
+      scionVariety: null,
+    },
+  ]);
+});
+
+test("public order reads without a session, with a narrower projection than private details", async () => {
+  const personKey = "Tbl_People_Tbl_Orders_CustomerIDToTbl_People";
+  const selectedNames: string[][] = [];
+  const database = {
+    tbl_Orders: {
+      findUnique: async ({
+        select,
+      }: {
+        select: Record<string, { select: Record<string, boolean> }>;
+      }) => {
+        const names = Object.keys(select[personKey].select);
+        selectedNames.push(names);
+        return {
+          ID: 2,
+          OrderCode: "O-2",
+          [personKey]: Object.fromEntries(
+            names.map((key) => [key, key === "RegistryLink" ? null : "value"]),
+          ),
+        };
+      },
+    },
+  };
+  const anonymous = createServerLoader(database, null);
+  const authenticated = createServerLoader(database);
+  const publicRead = anonymous.load("@/features/orders/server/queries")
+    .getPublicOrderById as (id: number) => Promise<object | null>;
+  const privateRead = authenticated.load("@/features/orders/actions")
+    .getOrderById as (id: number) => Promise<object | null>;
+  const publicOrder = await publicRead(2);
+  const privateOrder = await privateRead(2);
+  assert.deepEqual(selectedNames, [
+    ["FirstName", "LastName", "RegistryLink"],
+    ["FirstName", "LastName", "RegistryLink", "NationalCode"],
+  ]);
+  assert.doesNotMatch(JSON.stringify(publicOrder), /NationalCode|Tbl_/);
+  assert.match(JSON.stringify(privateOrder), /NationalCode/);
+});
+
+test("order and greenhouse person options include companies where the role permits them", async () => {
+  const registry = [
+    {
+      ID: 51,
+      Legal: false,
+      FirstName: "Natural",
+      LastName: "Person",
+      PersonCode: "1",
+      NationalCode: "0012345678",
+      LegacyLink: { LegacyPersonID: 9 },
+    },
+    {
+      ID: 52,
+      Legal: true,
+      CompanyName: "Company",
+      PersonCode: "2",
+      NationalCode: "12345678901",
+      LegacyLink: null,
+    },
+  ];
+  const loader = createServerLoader({
+    tbl_People_Companies: {
+      findMany: async ({ where }: { where: unknown }) => {
+        assert.deepEqual(where, { Legal: { not: null } });
+        return registry;
+      },
+    },
+    tbl_People: { findMany: async () => [] },
+  });
+  const people = loader.load("@/features/people/actions");
+  const orderOptions = await (
+    people.getOrderPersonOptions as () => Promise<{
+      customers: { id: number }[];
+      managers: { id: number }[];
+    }>
+  )();
+  const owners = await (
+    people.getGreenhouseOwnerOptions as () => Promise<{ id: number }[]>
+  )();
+  assert.deepEqual(
+    orderOptions.customers.map(({ id }) => id),
+    [51, 52],
+  );
+  assert.deepEqual(
+    orderOptions.managers.map(({ id }) => id),
+    [51],
+  );
+  assert.deepEqual(owners, [
+    {
+      id: 51,
+      legacyId: 9,
+      label: "Natural Person",
+      legal: false,
+      nationalCode: "0012345678",
+    },
+    {
+      id: 52,
+      legacyId: null,
+      label: "Company",
+      legal: true,
+      nationalCode: "12345678901",
+    },
+  ]);
+});
+
+test("orders preserve legal customer identifiers through the registry link and reject legal managers", async () => {
+  const company = {
+    Legal: true,
+    CompanyName: "Company",
+    NationalCode: "12345678901",
+    PersonCode: "2",
+    PostID: 13,
+    LegacyLink: null,
+  };
+  let link: { RegistryPersonID: number; LegacyPersonID: number } | undefined;
+  const writes: unknown[] = [];
+  const tx = {
+    tbl_People_Companies: {
+      findUnique: async ({ where }: { where: { ID: number } }) =>
+        where.ID === 52
+          ? { ...company, LegacyLink: link }
+          : { Legal: false, LegacyLink: { LegacyPersonID: 9 } },
+    },
+    tbl_People: {
+      create: async ({ data }: { data: unknown }) => {
+        writes.push(data);
+        return { ID: 7 };
+      },
+    },
+    personRegistryLink: {
+      create: async ({ data }: { data: typeof link }) => {
+        link = data;
+      },
+    },
+    tbl_Orders: {
+      create: async ({ data }: { data: unknown }) => {
+        writes.push(data);
+        return { ID: 2 };
+      },
+      update: async ({ data }: { data: unknown }) => {
+        writes.push(data);
+        return { ID: 2 };
+      },
+    },
+  };
+  const loader = createServerLoader({
+    $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
+      operation(tx),
+  });
+  const create = loader.load("@/features/orders/actions").createOrder as Action;
+  const update = loader.load("@/features/orders/actions").updateOrder as Action;
+  const input = {
+    OrderCode: "O-2",
+    CustomerPersonID: 52,
+    ManagerPersonID: 51,
+    SupplierID: 36,
+    OrderCount: 5,
+  };
+  assert.ok(
+    (await create({ ...input, CustomerPersonID: 51, ManagerPersonID: 52 }))
+      .fieldErrors?.ManagerPersonID,
+  );
+  assert.deepEqual(writes, []);
+  assert.equal((await create(input)).status, "ok");
+  assert.deepEqual(link, { RegistryPersonID: 52, LegacyPersonID: 7 });
+  assert.deepEqual(writes[0], {
+    FirstName: "Company",
+    LastName: null,
+    NationalCode: null,
+    PersonCode: "2",
+    PostID: 13,
+  });
+  assert.equal((writes[1] as { CustomerID: number }).CustomerID, 7);
+  assert.equal((writes[1] as { ProjectManager: number }).ProjectManager, 9);
+  assert.equal((await create(input)).status, "ok");
+  assert.equal(writes.length, 3);
+  assert.equal((await update(2, { ...input, SupplierID: 36 })).status, "ok");
+  const edited = writes[3] as {
+    CustomerID: number;
+    ProjectManager: number;
+    SupplierID: number;
+  };
+  assert.equal(edited.CustomerID, 7);
+  assert.equal(edited.ProjectManager, 9);
+  assert.equal(edited.SupplierID, 36);
+  assert.ok(
+    (await update(2, { ...input, ManagerPersonID: 52 })).fieldErrors
+      ?.ManagerPersonID,
+  );
+  assert.equal(writes.length, 4);
+});
+
+test("order create and edit reject missing or malformed required fields before writes", async () => {
+  let transactions = 0;
+  const loader = createServerLoader({
+    $transaction: async () => {
+      transactions++;
+      assert.fail("Invalid orders must not start a transaction");
+    },
+  });
+  const actions = loader.load("@/features/orders/actions");
+  const create = actions.createOrder as Action;
+  const update = actions.updateOrder as Action;
+  const input = {
+    OrderCode: "O-2",
+    CustomerPersonID: 51,
+    ManagerPersonID: 52,
+    SupplierID: 53,
+    OrderCount: 5,
+  };
+  for (const [field, values] of [
+    ["OrderCode", [undefined, null, "   ", "12345678901"]],
+    ["OrderCount", [undefined, null, 0, 1.5, 2147483648, "5"]],
+    ["CustomerPersonID", [null, 0]],
+    ["ManagerPersonID", [null, 0]],
+    ["SupplierID", [undefined, null, 0]],
+  ] as const) {
+    for (const value of values) {
+      const invalid = { ...input, [field]: value };
+      assert.ok((await create(invalid)).fieldErrors?.[field]);
+      assert.ok((await update(1, invalid)).fieldErrors?.[field]);
+    }
+  }
+  for (const field of ["CustomerPersonID", "ManagerPersonID"]) {
+    assert.ok(
+      (await create({ ...input, [field]: undefined })).fieldErrors?.[field],
+    );
+  }
+  assert.equal(transactions, 0);
+});
+
+test("order edit retains existing customer and manager references when omitted, but requires missing references", async () => {
+  let saved: { CustomerID: number | null; ProjectManager: number | null } = {
+    CustomerID: 30,
+    ProjectManager: 31,
+  };
+  const writes: Record<string, unknown>[] = [];
+  const tx = {
+    tbl_Orders: {
+      findUniqueOrThrow: async ({ where }: { where: { ID: number } }) => {
+        assert.equal(where.ID, 7);
+        return saved;
+      },
+      update: async ({ data }: { data: Record<string, unknown> }) =>
+        writes.push(data),
+    },
+  };
+  const { load } = createServerLoader({
+    $transaction: async (
+      operation: (tx: unknown) => Promise<unknown>,
+      options: unknown,
+    ) => {
+      assert.deepEqual(options, { isolationLevel: "Serializable" });
+      return operation(tx);
+    },
+  });
+  const update = load("@/features/orders/actions").updateOrder as Action;
+  const input = { OrderCode: "  O-7  ", OrderCount: 1, SupplierID: 5 };
+  assert.equal((await update(7, input)).status, "ok");
+  assert.equal(writes[0].OrderCode, "O-7");
+  assert.equal(writes[0].CustomerID, undefined);
+  assert.equal(writes[0].ProjectManager, undefined);
+
+  saved = { CustomerID: null, ProjectManager: null };
+  const invalid = await update(7, input);
+  assert.ok(invalid.fieldErrors?.CustomerPersonID);
+  assert.ok(invalid.fieldErrors?.ManagerPersonID);
+  assert.equal(writes.length, 1);
+});
+
+test("seed planting create and edit assign a natural technician by registry ID", async () => {
+  const technicianIds: number[] = [];
+  const save = async ({ data }: { data: { TechnicianID: number } }) =>
+    technicianIds.push(data.TechnicianID);
+  const tx = {
+    tbl_People_Companies: {
+      findUnique: async ({ where }: { where: { ID: number } }) =>
+        where.ID === 44
+          ? { Legal: true }
+          : { Legal: false, LegacyLink: { LegacyPersonID: where.ID - 40 } },
+    },
+    tbl_SeedPlanting: {
+      findUniqueOrThrow: async () => ({ OrderID: 1 }),
+      create: save,
+      update: save,
+    },
+  };
+  const loader = createServerLoader({
+    $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
+      operation(tx),
+  });
+  const planting = loader.load("@/features/seed-planting/actions");
+  const create = planting.createSeedPlanting as Action;
+  const update = planting.updateSeedPlanting as Action;
+  const input = {
+    OrderID: 1,
+    SeedType: false,
+    SeedPlantingNumber: 100,
+    TrayNumber: 1,
+    CellPerTrayNumber: 100,
+    CellHeight: 2,
+  };
+  assert.ok(
+    (await create({ ...input, TechnicianPersonID: 44 })).fieldErrors
+      ?.TechnicianPersonID,
+  );
+  assert.equal(
+    (await create({ ...input, TechnicianPersonID: 41 })).status,
+    "ok",
+  );
+  assert.equal(
+    (await update(1, { ...input, TechnicianPersonID: 42 })).status,
+    "ok",
+  );
+  assert.ok(
+    (await update(1, { ...input, TechnicianPersonID: 44 })).fieldErrors
+      ?.TechnicianPersonID,
+  );
+  assert.deepEqual(technicianIds, [1, 2]);
+});
+
+test("production edits reject a different order before any write and leave the saved order out of the update", async () => {
+  let savedOrderId: number | null = 1;
+  const writes: Record<string, unknown>[] = [];
+  const model = {
+    findUniqueOrThrow: async ({ where }: { where: { ID: number } }) => {
+      assert.equal(where.ID, 7);
+      return { OrderID: savedOrderId, GraftingTechnicianID: 4 };
+    },
+    update: async ({ data }: { data: Record<string, unknown> }) =>
+      writes.push(data),
+  };
+  const tx = {
+    tbl_SeedPlanting: model,
+    tbl_StartSeedlingCycle: model,
+    tbl_GraftingOperation: model,
+    tbl_GraftWorkers: { findMany: async () => [] },
+  };
+  const { load } = createServerLoader({
+    $transaction: async (
+      operation: (tx: unknown) => Promise<unknown>,
+      options: unknown,
+    ) => {
+      assert.deepEqual(options, { isolationLevel: "Serializable" });
+      return operation(tx);
+    },
+  });
+  const cases = [
+    [
+      "seed-planting",
+      "updateSeedPlanting",
+      {
+        SeedType: false,
+        SeedPlantingNumber: 40,
+        TrayNumber: 1,
+        CellPerTrayNumber: 40,
+        CellHeight: 2,
+      },
+    ],
+    [
+      "seedling-cycles",
+      "updateStartSeedlingCycle",
+      {
+        SeedType: false,
+        GerminationRoomExitDate: "2026-10-02",
+        GreenhouseEntryDate: "2026-10-02",
+        GreenhouseID: 2,
+      },
+    ],
+    ["grafting", "updateGraftingOperation", graftingInput],
+  ] as const;
+  for (const [feature, action, input] of cases) {
+    const update = load(`@/features/${feature}/actions`)[action] as Action;
+    const count = writes.length;
+    savedOrderId = 1;
+    assert.ok((await update(7, { ...input, OrderID: 2 })).fieldErrors?.OrderID);
+    savedOrderId = null;
+    assert.ok((await update(7, { ...input, OrderID: 1 })).fieldErrors?.OrderID);
+    assert.equal(writes.length, count);
+    savedOrderId = 1;
+    assert.equal((await update(7, { ...input, OrderID: 1 })).status, "ok");
+    assert.equal(writes.length, count + 1);
+    assert.equal(Object.hasOwn(writes[count], "OrderID"), false);
+  }
+});
+
+test("warehouse recorder comes from a natural registry person and omission preserves historical text", async () => {
+  const writes: { RecordedBy?: string | null }[] = [];
+  const loader = createServerLoader({
+    tbl_People_Companies: {
+      findFirst: async ({
+        where,
+      }: {
+        where: { ID: number; Legal: boolean };
+      }) => {
+        assert.equal(where.Legal, false);
+        return where.ID === 5
+          ? { FirstName: "Person", LastName: "Recorder" }
+          : null;
+      },
+    },
+    tbl_WarehousesTransaction: {
+      create: async ({ data }: { data: { RecordedBy?: string | null } }) =>
+        writes.push(data),
+      update: async ({ data }: { data: { RecordedBy?: string | null } }) =>
+        writes.push(data),
+    },
+  });
+  const update = loader.load("@/features/seed-warehousing/actions")
+    .updateSeedWarehousing as Action;
+  const create = loader.load("@/features/seed-warehousing/actions")
+    .createSeedWarehousing as Action;
+  const data = {
+    SeedPackageID: 1,
+    WarehouseID: 1,
+    TransactionType: true,
+    PackageQuantity: 2,
+  };
+  assert.equal((await create({ ...data, RecordedByPersonID: 5 })).status, "ok");
+  assert.ok(
+    (await update(1, { ...data, RecordedByPersonID: 6 })).fieldErrors
+      ?.RecordedByPersonID,
+  );
+  assert.equal(
+    (await update(1, { ...data, RecordedByPersonID: 5 })).status,
+    "ok",
+  );
+  assert.equal((await update(1, data)).status, "ok");
+  assert.equal(
+    (await update(1, { ...data, RecordedByPersonID: null })).status,
+    "ok",
+  );
+  assert.deepEqual(
+    writes.map(({ RecordedBy }) => RecordedBy),
+    ["Person Recorder", "Person Recorder", undefined, null],
+  );
 });

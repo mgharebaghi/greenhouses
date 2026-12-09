@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 import { greenhouseInputSchema } from "../features/greenhouses/schema";
 import { growthStageInputSchema } from "../features/growth-stages/schema";
 import { nurseryRoomInputSchema } from "../features/nursery-rooms/schema";
 import { plantInputSchema } from "../features/plants/schema";
-import { peopleReadDTO, personInputSchema } from "../features/people/schema";
+import { personInputSchema } from "../features/people/schema";
+import { peopleReadDTO } from "../features/people/server/read-dto";
 import { seedPackageInputSchema } from "../features/seed-packages/schema";
 import { supplierInputSchema } from "../features/suppliers/schema";
 import { warehouseInputSchema } from "../features/warehouses/schema";
@@ -27,6 +31,72 @@ import {
 } from "../shared/validation/input";
 import { normalizeNumericInput, toPersianDigits } from "../shared/utils/digits";
 import { normalizeIranianPhone } from "../shared/utils/phone";
+import { Form, FormItem, InputNumber } from "../shared/components/FormControls";
+import Pagination from "../shared/components/Pagination";
+import {
+  themeBootstrap,
+  themeMediaQuery,
+  themeStorageKey,
+} from "../shared/theme/settings";
+
+test("the pre-hydration theme honors stored choices and falls back to the system preference", () => {
+  for (const [stored, systemDark, expected] of [
+    ["dark", false, "dark"],
+    ["light", true, "light"],
+    ["system", true, "dark"],
+    [null, false, "light"],
+    ["invalid", true, "dark"],
+    [undefined, true, "dark"],
+  ] as const) {
+    const classes = new Set([
+      "existing-class",
+      expected === "dark" ? "light" : "dark",
+    ]);
+    const root = {
+      style: { colorScheme: "" },
+      classList: {
+        toggle: (name: string, enabled: boolean) =>
+          enabled ? classes.add(name) : classes.delete(name),
+      },
+    };
+    runInNewContext(themeBootstrap, {
+      localStorage: {
+        getItem: (key: string) => {
+          assert.equal(key, themeStorageKey);
+          if (stored === undefined) throw new Error("storage disabled");
+          return stored;
+        },
+      },
+      matchMedia: (query: string) => {
+        assert.equal(query, themeMediaQuery);
+        return { matches: systemDark };
+      },
+      document: { documentElement: root },
+    });
+    assert.deepEqual([...classes], ["existing-class", expected]);
+    assert.equal(root.style.colorScheme, expected);
+  }
+});
+
+test("numbered pagination stays left to right in a right-to-left table", () => {
+  const markup = renderToStaticMarkup(
+    createElement(
+      "div",
+      { dir: "rtl" },
+      createElement(Pagination, {
+        current: 2,
+        total: 33,
+        pageSize: 10,
+        onChange: () => {},
+      }),
+    ),
+  );
+  assert.match(markup, /صفحهٔ ۲ از ۴/);
+  assert.match(
+    markup,
+    /<div dir="ltr"[^>]*>.*aria-label="صفحهٔ قبلی".*aria-label="صفحهٔ ۱".*aria-label="صفحهٔ ۲" aria-current="page".*aria-label="صفحهٔ ۴".*aria-label="صفحهٔ بعدی"/,
+  );
+});
 
 test("legacy local phone numbers recover the trunk zero as text", () => {
   assert.equal(normalizeIranianPhone("۹۱۲ ۳۴۵ ۶۷۸۹"), "09123456789");
@@ -91,6 +161,50 @@ test("Persian number display and input preserve numeric types and leading zeros 
   assert.equal(person.PhoneNumber, "09123456789");
 });
 
+test("numeric form input only strips correctly grouped thousands separators", () => {
+  for (const [input, normalized] of [
+    [" ۱٬۲۳۴٬۵۶۷٫۸۹ ", "1234567.89"],
+    ["1,234.50", "1234.50"],
+    ["۱\u202f۲۳۴٫۵", "1234.5"],
+    ["−٠٫٥", "-0.5"],
+    [".5", ".5"],
+    ["1.", "1."],
+    ["1e3", "1e3"],
+    ["", ""],
+  ]) {
+    assert.equal(normalizeNumericInput(input), normalized, input);
+  }
+
+  for (const input of [
+    "۱۲,۵",
+    "۱۲ ۳",
+    "۱٬۲٬۳",
+    "1,234٬567",
+    "1\n234",
+    "12٫3,456",
+    "1.2.3",
+    "12abc",
+    "1e99999",
+  ]) {
+    assert.equal(normalizeNumericInput(input), null, input);
+  }
+});
+
+test("the shared numeric control renders inside an Ant Design form field", () => {
+  const markup = renderToStaticMarkup(
+    createElement(
+      Form,
+      { initialValues: { AreaSqM: 12.5 } },
+      createElement(
+        FormItem,
+        { name: "AreaSqM" },
+        createElement(InputNumber, { min: 0, step: 0.01 }),
+      ),
+    ),
+  );
+  assert.match(markup, /role="spinbutton"[^>]*aria-valuenow="12\.5"/);
+});
+
 const contracts: {
   schema: z.ZodType;
   valid: Record<string, unknown>;
@@ -115,7 +229,11 @@ const contracts: {
   },
   {
     schema: greenhouseInputSchema,
-    valid: { GreenhouseName: "گلخانه", GreenhouseAddress: "تهران", OwnerID: 1 },
+    valid: {
+      GreenhouseName: "گلخانه",
+      GreenhouseAddress: "تهران",
+      OwnerPersonID: 1,
+    },
     field: "GreenhouseName",
     limit: 150,
   },
@@ -176,7 +294,7 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
     PlantingBed: "B",
     GraftingClamp: "C",
     GraftingStick: "D",
-    GraftingTechnicianID: 1,
+    TechnicianPersonID: 1,
     Workers: [{ PersonID: 2 }],
   };
   assert.ok(createGraftingOperationSchema.safeParse(input).success);

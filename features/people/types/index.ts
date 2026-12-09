@@ -1,5 +1,22 @@
 import type { PeoplePostRecord } from "@/features/people/types/record";
-import type { PersonInput, PeopleReadDTO } from "../schema";
+import type { PersonInput } from "../schema";
+
+export type PeopleReadDTO = {
+  ID: number;
+  Legal: boolean | null;
+  FirstName: string | null;
+  LastName: string | null;
+  PersonCode: string | null;
+  NationalCode: string | null;
+  PhoneNumber: string | null;
+  EmailAddress: string | null;
+  Profession: string | null;
+  CompanyName: string | null;
+  CompanyEconomicCode: string | null;
+  CompanyRegistrationCode: string | null;
+  PostName: string | null;
+  PostID: number | null;
+};
 
 export type PersonActionResponse = {
   status: "ok" | "error";

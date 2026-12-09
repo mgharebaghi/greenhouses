@@ -12,7 +12,7 @@ export type PlantVarietyDTO = {
   IdealHumidityMax: number | null;
   LightRequirement: string | null;
   Notes: string | null;
-  Tbl_Plants: {
+  plant: {
     ID: number;
     CommonName: string | null;
     ScientificName: string | null;

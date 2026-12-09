@@ -333,8 +333,8 @@ export default function OrdersQRModal({
                 مشتری
               </span>
               <span className="text-sm font-bold text-slate-800 [overflow-wrap:anywhere]">
-                {fullData?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People
-                  ? `${fullData.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.FirstName} ${fullData.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.LastName}`
+                {fullData?.customer
+                  ? `${fullData.customer.FirstName} ${fullData.customer.LastName}`
                   : "—"}
               </span>
             </div>
@@ -343,8 +343,8 @@ export default function OrdersQRModal({
                 مدیر پروژه
               </span>
               <span className="text-sm font-bold text-slate-800 [overflow-wrap:anywhere]">
-                {fullData?.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People
-                  ? `${fullData.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.FirstName} ${fullData.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.LastName}`
+                {fullData?.projectManager
+                  ? `${fullData.projectManager.FirstName} ${fullData.projectManager.LastName}`
                   : "—"}
               </span>
             </div>
@@ -354,9 +354,7 @@ export default function OrdersQRModal({
                   بذر پایه (Rootstock)
                 </span>
                 <span className="text-sm font-bold text-slate-800">
-                  {fullData
-                    ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                    ?.Tbl_plantVariety?.VarietyName || "—"}
+                  {fullData?.rootstockPackage?.variety?.VarietyName || "—"}
                 </span>
               </div>
               <div className="w-px h-8 bg-slate-200 mx-2 hidden md:block"></div>
@@ -365,8 +363,7 @@ export default function OrdersQRModal({
                   بذر پیوندک (Scion)
                 </span>
                 <span className="text-sm font-bold text-slate-800">
-                  {fullData?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                    ?.Tbl_plantVariety?.VarietyName || "—"}
+                  {fullData?.scionPackage?.variety?.VarietyName || "—"}
                 </span>
               </div>
             </div>

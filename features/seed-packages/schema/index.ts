@@ -42,8 +42,8 @@ export const seedPackageSchema = z.object({
   IsCertified: z.boolean().optional().nullable(),
 
   // فیلدهای رابطه‌ای (Relations) که از Include در پریزما می‌آیند
-  Tbl_suppliers: supplierSchema.optional().nullable(),
-  Tbl_plantVariety: varietySchema.optional().nullable(),
+  supplier: supplierSchema.optional().nullable(),
+  variety: varietySchema.optional().nullable(),
 });
 
 // استخراج تایپ از اسکیما
@@ -55,7 +55,7 @@ export const seedPackageInputSchema = seedPackageSchema
   .omit({
     ID: true,
     ExpirationDate: true,
-    Tbl_suppliers: true,
-    Tbl_plantVariety: true,
+    supplier: true,
+    variety: true,
   })
   .extend({ ProductionCalendar: productionCalendarSchema });

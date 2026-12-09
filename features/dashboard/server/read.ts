@@ -2,6 +2,11 @@ import "server-only";
 
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
+import {
+  hasPersonRegistryLink,
+  linkedPersonNameSelect,
+  displayLinkedPerson,
+} from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import { getTehranDay } from "@/shared/dates/calendar";
 import { buildActivity, recordedStage, shiftDay } from "../domain/activity";
@@ -19,6 +24,7 @@ export async function getDashboardOverview(
   const currentDay = new Date(today);
 
   try {
+    const personName = linkedPersonNameSelect(await hasPersonRegistryLink());
     const [
       dailyOrders,
       planting,
@@ -70,7 +76,7 @@ export async function getDashboardOverview(
           OrderCode: true,
           OrderCount: true,
           Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-            select: { FirstName: true, LastName: true },
+            select: personName,
           },
           _count: {
             select: {
@@ -107,7 +113,9 @@ export async function getDashboardOverview(
       expiredPackages,
       recentOrders: recentOrders.flatMap((order) => {
         if (!order.OrderDate) return [];
-        const customer = order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+        const customer = displayLinkedPerson(
+          order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People,
+        );
         return [
           {
             id: order.ID,

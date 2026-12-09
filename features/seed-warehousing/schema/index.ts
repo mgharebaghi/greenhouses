@@ -1,5 +1,6 @@
 import { tehranDayStart } from "@/shared/dates/calendar";
 import {
+  optionalId,
   optionalText,
   recordIdSchema,
   sqlInteger,
@@ -20,5 +21,5 @@ export const seedWarehousingInputSchema = z.object({
     ])
     .nullish(),
   DestinationType: optionalText(50),
-  RecordedBy: optionalText(150),
+  RecordedByPersonID: optionalId,
 });

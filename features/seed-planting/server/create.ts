@@ -4,17 +4,14 @@ import { requireSession } from "@/server/auth/require-session";
 import { parseInput } from "@/shared/validation/input";
 import { seedPlantingInputSchema } from "../schema";
 
-import { prisma } from "@/server/db/prisma";
+import { resolveRegistryReference } from "@/features/people/server/registry";
+import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 
 export async function createSeedPlanting(input: unknown) {
   try {
     await requireSession();
     const data = parseInput(seedPlantingInputSchema, input);
-    // Basic validation or transformation could happen here
-    // Connect relations if they are passed as IDs
-
-    // Ensure numeric fields are numbers
     const payload = {
       OrderID: Number(data.OrderID),
       GreenhouseID: data.GreenhouseID ? Number(data.GreenhouseID) : null,
@@ -28,11 +25,17 @@ export async function createSeedPlanting(input: unknown) {
       PlantingBed: data.PlantingBed,
       PlantingBedRatio: data.PlantingBedRatio ?? null,
       GerminationDate: data.GerminationDate ?? null,
-      TechnicianID: data.TechnicianID ? Number(data.TechnicianID) : null,
     };
 
-    await prisma.tbl_SeedPlanting.create({
-      data: payload,
+    await serializableTransaction(async (tx) => {
+      const TechnicianID =
+        data.TechnicianPersonID == null
+          ? data.TechnicianPersonID
+          : await resolveRegistryReference(tx, data.TechnicianPersonID, {
+              kind: "natural",
+              field: "TechnicianPersonID",
+            });
+      await tx.tbl_SeedPlanting.create({ data: { ...payload, TechnicianID } });
     });
 
     revalidatePath("/dashboard/seed-planting");

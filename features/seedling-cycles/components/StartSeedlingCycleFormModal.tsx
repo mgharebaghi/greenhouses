@@ -21,13 +21,15 @@ import {
   InputNumber,
   Select,
 } from "@/shared/components/FormControls";
-import QrImage from "@/shared/components/QrImage";
+import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { SeedTypePicker } from "@/shared/components/SeedType";
 
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
-import type { CycleGreenhouseOption, CycleOrderOption } from "../types";
+import type { CycleGreenhouseOption } from "../types";
+import ProductionOrderSelect from "@/features/orders/components/ProductionOrderSelect";
+import type { ProductionOrderOption } from "@/features/orders/types/options";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
 
@@ -35,9 +37,8 @@ import Modal from "@/shared/components/FormModal";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 
-import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { Controller, useController, useForm } from "react-hook-form";
+import { Controller, useController, useForm, useWatch } from "react-hook-form";
 import { createStartSeedlingCycle, updateStartSeedlingCycle } from "../actions";
 import {
   StartSeedlingCycleFormValues,
@@ -49,7 +50,7 @@ interface Props {
   open: boolean;
   onCancel: () => void;
   refreshData: RefreshFormList;
-  orders: CycleOrderOption[];
+  orders: ProductionOrderOption[];
   greenhouses: CycleGreenhouseOption[];
   record?: StartSeedlingCycle | null;
 }
@@ -66,16 +67,12 @@ export default function StartSeedlingCycleFormModal({
   greenhouses,
   record,
 }: Props) {
-  const [selectedOrder, setSelectedOrder] = useState<CycleOrderOption | null>(
-    null,
-  );
   const savedForm = useSavedForm();
   const [loading, setLoading] = useState(false);
   const [messageState, setMessageState] = useState<{
     status: "ok" | "error";
     message: string;
   } | null>(null);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null);
 
   const isEdit = !!record;
 
@@ -93,6 +90,8 @@ export default function StartSeedlingCycleFormModal({
       SeedType: undefined, // Explicitly undefined to force selection
     },
   });
+  const orderId = useWatch({ control, name: "OrderID" });
+  const selectedOrder = orders.find((order) => order.ID === orderId);
 
   const {
     field: seedType,
@@ -103,18 +102,7 @@ export default function StartSeedlingCycleFormModal({
   useEffect(() => {
     if (open) {
       setMessageState(null);
-      setQrCodeUrl(null); // Reset on open
       if (record) {
-        // Populate form for edit
-        // Note: This requires mapping the record back to form values.
-        // For now, we focus on UI structure as requested.
-        // Complex fields like `SeedType` depend on `orders` being loaded.
-        // We might need to find the order in `orders` and set it.
-        if (record.OrderID && orders.length > 0) {
-          const order = orders.find((o) => o.value === record.OrderID);
-          if (order) setSelectedOrder(order ?? null);
-        }
-        // Naive population - might need adjustment for Dates (string vs Date)
         reset({
           OrderID: record.OrderID || undefined,
           SeedType: record.SeedType ?? undefined,
@@ -131,40 +119,9 @@ export default function StartSeedlingCycleFormModal({
         });
       } else {
         reset({ SeedType: undefined });
-        setSelectedOrder(null);
       }
     }
-  }, [open, record, orders, reset]);
-
-  // Update QR Code when selectedOrder changes
-  useEffect(() => {
-    if (selectedOrder) {
-      // Updated to use the specific URL format as requested by user
-      const qrContent = publicOrderUrl(selectedOrder.value);
-
-      QRCode.toDataURL(qrContent, {
-        width: 200,
-        margin: 1,
-        color: { dark: "#000000", light: "#ffffff" },
-      })
-        .then((url) => {
-          setQrCodeUrl(url);
-        })
-        .catch((err) => {
-          console.error("QR Generation Error", err);
-          setQrCodeUrl(null);
-        });
-    } else {
-      setQrCodeUrl(null);
-    }
-  }, [selectedOrder]);
-
-  const handleOrderChange = (orderId: number) => {
-    const order = orders.find((o) => o.value === orderId);
-    setSelectedOrder(order ?? null);
-    // Reset seed type when order changes
-    resetField("SeedType");
-  };
+  }, [open, record, reset]);
 
   const onSubmit = async (data: StartSeedlingCycleFormValues) => {
     if (loading || savedForm.saved) return;
@@ -234,17 +191,14 @@ export default function StartSeedlingCycleFormModal({
                     control={control}
                     render={({ field, fieldState }) => (
                       <>
-                        <Select
+                        <ProductionOrderSelect
                           {...field}
-                          showSearch
-                          optionFilterProp="label"
-                          options={orders}
-                          placeholder="جستجو و انتخاب سفارش"
-
+                          aria-label="کد سفارش"
+                          orders={orders}
                           status={fieldState.invalid ? "error" : ""}
                           onChange={(val) => {
                             field.onChange(val);
-                            handleOrderChange(val);
+                            resetField("SeedType");
                           }}
                           disabled={isEdit} // Disable order change on edit for safety
                         />
@@ -265,18 +219,23 @@ export default function StartSeedlingCycleFormModal({
               </div>
 
               {/* QR Code Column */}
-              {selectedOrder && qrCodeUrl && (
+              {selectedOrder && (
                 <div className="flex flex-col items-center justify-start py-1 animate-in zoom-in-90 duration-300">
-                  <div className="bg-white p-2 rounded-xl border-2 border-slate-200 shadow-sm">
-                    <QrImage
-                      src={qrCodeUrl}
-                      alt="Order QR Code"
+                  <div
+                    role="img"
+                    aria-label="کد QR سفارش"
+                    className="bg-white p-2 rounded-xl border-2 border-slate-200 shadow-sm"
+                  >
+                    <QRCodeCanvas
+                      value={publicOrderUrl(selectedOrder.ID)}
+                      size={200}
+                      margin={1}
                       className="w-28 h-28 md:w-32 md:h-32 object-contain"
                       style={{ imageRendering: "pixelated" }}
                     />
                   </div>
                   <span className="text-xs font-mono font-bold text-slate-600 mt-2 bg-slate-100 px-2 py-0.5 rounded dark:bg-slate-800 dark:text-slate-200">
-                    {selectedOrder.label}
+                    {selectedOrder.OrderCode}
                   </span>
                 </div>
               )}

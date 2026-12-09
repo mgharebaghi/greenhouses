@@ -5,37 +5,6 @@ import { normalizeIranianPhone } from "@/shared/utils/phone";
 
 export const LEGAL_PERSON_POST_ID = 13;
 
-const peoplePostSchema = z.object({
-  PostName: z.string().nullable(),
-  ID: z.number(),
-});
-
-const databaseItemsSchema = z.object({
-  ID: z.number(),
-  Legal: z.boolean().nullable(),
-  FirstName: z.string().nullable(),
-  LastName: z.string().nullable(),
-  PersonCode: z.string().nullable(),
-  NationalCode: z.string().nullable(),
-  PhoneNumber: z.string().transform(normalizeIranianPhone).nullable(),
-  EmailAddress: z.string().nullable(),
-  Profession: z.string().nullable(),
-  CompanyName: z.string().nullable(),
-  CompanyEconomicCode: z.string().nullable(),
-  CompanyRegistrationCode: z.string().nullable(),
-  Tbl_PeoplePosts: peoplePostSchema.nullable(),
-});
-
-export const peopleReadDTO = databaseItemsSchema.transform((item) => {
-  return {
-    ...item,
-    PostName: item.Tbl_PeoplePosts?.PostName ?? null,
-    PostID: item.Tbl_PeoplePosts?.ID ?? null,
-  };
-});
-
-export type PeopleReadDTO = z.infer<typeof peopleReadDTO>;
-
 const nullableText = (schema: z.ZodString) =>
   z
     .preprocess(

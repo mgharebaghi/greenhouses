@@ -7,7 +7,7 @@ import {
   PhoneOutlined,
   ProfileOutlined,
 } from "@ant-design/icons";
-import { PeopleReadDTO } from "../schema";
+import type { PeopleReadDTO } from "../types";
 
 interface PersonDetailModalProps {
   open: boolean;
