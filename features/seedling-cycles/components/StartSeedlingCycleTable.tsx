@@ -78,13 +78,6 @@ export default function StartSeedlingCycleTable({
       setDetailOpen(true);
     }),
     {
-      title: "شناسه",
-      dataIndex: "ID",
-      key: "ID",
-      width: 70,
-      sortable: true,
-    },
-    {
       title: "کد سفارش",
       key: "OrderCode",
       render: (_: unknown, record: StartSeedlingCycle) => (

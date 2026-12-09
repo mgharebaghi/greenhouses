@@ -26,7 +26,7 @@ export type GraftingOperationWithDetails = GraftingOperationRecord & {
 export interface GraftingFormData {
   orders: ProductionOrderOption[];
   technicians: PersonOption[];
-  people: (PersonOption & { personCode?: string | null })[];
+  workers: (PersonOption & { personCode?: string | null })[];
 }
 
 export type GraftingListResponse = {

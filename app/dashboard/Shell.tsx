@@ -7,44 +7,29 @@ import NavigationLink from "@/shared/components/NavigationLink";
 import ThemeToggle from "@/shared/components/ThemeToggle";
 import { formatPersianDate, formatTehranTime } from "@/shared/dates/calendar";
 import { useServerDay, useServerTime } from "@/shared/dates/ServerClock";
+import { getDashboardTitle } from "@/shared/navigation/dashboard-titles";
 import { MenuOutlined } from "@ant-design/icons";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-const pages: Record<string, readonly [title: string, description?: string]> = {
-  "/dashboard": ["داشبورد", "سامانه مدیریت هوشمند گلخانه"],
-  "/dashboard/people": ["اشخاص", "اطلاعات اشخاص حقیقی و حقوقی"],
-  "/dashboard/suppliers": ["تأمین‌کنندگان", "مدیریت تأمین‌کنندگان بذر"],
-  "/dashboard/greenhouse": ["گلخانه‌ها", "اطلاعات پایه گلخانه‌ها"],
-  "/dashboard/plants": ["انواع گیاه", "اطلاعات پایه و نام علمی گیاهان"],
-  "/dashboard/plantvarities": [
-    "واریته و رقم",
-    "مدیریت واریته‌های مرتبط با هر گیاه",
-  ],
-  "/dashboard/growthstages": ["مراحل رشد", "مدیریت مراحل رشد انواع گیاهان"],
-  "/dashboard/planting": ["اطلاعات کاشت"],
-  "/dashboard/grafting": ["عملیات پیوندزنی", "مدیریت عملیات و پیوندزنان"],
-  "/dashboard/climatedaily": ["ثبت اطلاعات اقلیمی"],
-  "/dashboard/irrigation": ["آبیاری"],
-  "/dashboard/seed-production": ["تولید بذر"],
-  "/dashboard/seed-package": [
-    "بسته‌های بذر",
-    "مدیریت بسته‌ها و شماره‌های سریال",
-  ],
-  "/dashboard/seed-warehousing": ["انبارداری بذر", "ورود و خروج بسته‌های بذر"],
-  "/dashboard/warehouses": ["مدیریت انبارها", "اطلاعات پایه انبارهای بذر"],
-  "/dashboard/nursery-rooms": [
-    "اتاق‌های ریکاوری",
-    "اطلاعات پایه اتاق‌های نرسری",
-  ],
-  "/dashboard/orders": ["ثبت سفارش", "مدیریت سفارش‌های ثبت‌شده"],
-  "/dashboard/seed-planting": ["کاشت بذور", "مدیریت کاشت بذر در سینی"],
-  "/dashboard/start-seedling-cycle": [
-    "شروع سیکل نشاء",
-    "انتقال سینی‌ها به گلخانه",
-  ],
-  "/dashboard/recoveryRoom": ["اتاق ریکاوری", "مدیریت و مشاهده وضعیت سینی‌ها"],
+const descriptions: Record<string, string> = {
+  "/dashboard": "سامانه مدیریت هوشمند گلخانه",
+  "/dashboard/people": "اطلاعات اشخاص حقیقی و حقوقی",
+  "/dashboard/suppliers": "مدیریت تأمین‌کنندگان بذر",
+  "/dashboard/greenhouse": "اطلاعات پایه گلخانه‌ها",
+  "/dashboard/plants": "اطلاعات پایه و نام علمی گیاهان",
+  "/dashboard/plantvarities": "مدیریت واریته‌های مرتبط با هر گیاه",
+  "/dashboard/growthstages": "مدیریت مراحل رشد انواع گیاهان",
+  "/dashboard/grafting": "مدیریت عملیات و پیوندزنان",
+  "/dashboard/seed-package": "مدیریت بسته‌ها و شماره‌های سریال",
+  "/dashboard/seed-warehousing": "ورود و خروج بسته‌های بذر",
+  "/dashboard/warehouses": "اطلاعات پایه انبارهای بذر",
+  "/dashboard/nursery-rooms": "اطلاعات پایه اتاق‌های نرسری",
+  "/dashboard/orders": "مدیریت سفارش‌های ثبت‌شده",
+  "/dashboard/seed-planting": "مدیریت کاشت بذر در سینی",
+  "/dashboard/start-seedling-cycle": "انتقال سینی‌ها به گلخانه",
+  "/dashboard/recoveryRoom": "مدیریت و مشاهده وضعیت سینی‌ها",
 };
 
 export default function DashboardShell({
@@ -54,7 +39,8 @@ export default function DashboardShell({
 }) {
   const [openDrawer, setOpenDrawer] = useState(false);
   const pathname = usePathname();
-  const [title, description] = pages[pathname] ?? ["سامانه گلخانه"];
+  const title = getDashboardTitle(pathname) ?? "سامانه گلخانه";
+  const description = descriptions[pathname];
   const time = useServerTime();
   const today = useServerDay();
   const logo = (

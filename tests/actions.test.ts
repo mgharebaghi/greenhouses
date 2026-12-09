@@ -761,7 +761,7 @@ const graftingInput = {
   GraftingStick: "",
 };
 
-test("grafting form uses registry people and restricts only the technician list to the grafting post", async () => {
+test("grafting form lists all natural technicians and only workers with the grafting post", async () => {
   const legacy = [
     {
       ID: 8,
@@ -812,19 +812,20 @@ test("grafting form uses registry people and restricts only the technician list 
   });
   const getFormData = loader.load("@/features/grafting/actions")
     .getGraftingFormData as () => Promise<{
-    people: { id: number }[];
+    workers: { id: number }[];
     technicians: { id: number; legacyId: number | null; label: string }[];
   }>;
   const data = await getFormData();
   assert.deepEqual(
-    data.people.map(({ id }) => id),
-    [24, 25, 26],
+    data.workers.map(({ id }) => id),
+    [24, 25],
   );
   assert.deepEqual(
     data.technicians.map(({ id, legacyId }) => [id, legacyId]),
     [
       [24, 8],
       [25, null],
+      [26, null],
     ],
   );
   assert.match(data.technicians[0].label, /New Grafting/);
@@ -837,12 +838,16 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
     tbl_People_Companies: {
       findUnique: async ({ where }: { where: { ID: number } }) => {
         if (where.ID === 33)
-          return { Legal: false, LegacyLink: { LegacyPersonID: 3 } };
+          return {
+            Legal: false,
+            LegacyLink: { LegacyPersonID: 3 },
+            Tbl_PeoplePosts: { PostName: "پيونـد‌زن" },
+          };
         assert.equal(where.ID, 22);
         return {
           Legal: false,
           NationalCode: "۰۰۱۲۳۴۵۶۷۸",
-          Tbl_PeoplePosts: { PostName: "پیوند زن" },
+          Tbl_PeoplePosts: { PostName: "مدیر پروژه" },
         };
       },
       findMany: async () => [],
@@ -900,20 +905,20 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
   assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 3 }]);
 });
 
-test("new grafting technicians are linked atomically and unqualified or ambiguous selections never write", async () => {
-  let post = "مدیر";
+test("new grafting technicians are linked atomically and legal or ambiguous selections never write", async () => {
+  let legal = true;
   let legacy: { ID: number; NationalCode: string }[] = [];
   const writes: unknown[] = [];
   const tx = {
     tbl_People_Companies: {
       findUnique: async () => ({
-        Legal: false,
+        Legal: legal,
         PostID: 11,
         FirstName: "New",
         LastName: "Grafting",
         PersonCode: "100",
         NationalCode: "۰۰۱۲۳۴۵۶۷۸",
-        Tbl_PeoplePosts: { PostName: post },
+        Tbl_PeoplePosts: { PostName: "مدیر پروژه" },
       }),
       findMany: async () => [],
     },
@@ -949,7 +954,7 @@ test("new grafting technicians are linked atomically and unqualified or ambiguou
     .createGraftingOperation as Action;
   const input = { ...graftingInput, TechnicianPersonID: 12 };
   assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
-  post = "پیوندزن";
+  legal = false;
   legacy = [
     { ID: 4, NationalCode: "0012345678" },
     { ID: 12, NationalCode: "۰۰۱۲۳۴۵۶۷۸" },
@@ -969,6 +974,52 @@ test("new grafting technicians are linked atomically and unqualified or ambiguou
     { RegistryPersonID: 12, LegacyPersonID: 51 },
     51,
   ]);
+});
+
+test("grafting rejects an out-of-role new worker at save time in both create and edit", async () => {
+  let writes = 0;
+  const tx = {
+    tbl_People_Companies: {
+      findUnique: async () => ({
+        Legal: false,
+        Tbl_PeoplePosts: { PostName: "مدیر پروژه" },
+        LegacyLink: { LegacyPersonID: 17 },
+      }),
+    },
+    tbl_GraftingOperation: {
+      findUniqueOrThrow: async () => ({
+        OrderID: graftingInput.OrderID,
+        GraftingTechnicianID: 17,
+      }),
+      create: async () => {
+        writes++;
+      },
+      update: async () => {
+        writes++;
+      },
+    },
+    tbl_GraftWorkers: {
+      findMany: async () => [],
+      createMany: async () => {
+        writes++;
+      },
+    },
+  };
+  const { load } = createServerLoader({
+    $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
+      operation(tx),
+  });
+  const actions = load("@/features/grafting/actions");
+  const create = actions.createGraftingOperation as Action;
+  const update = actions.updateGraftingOperation as Action;
+  const input = {
+    ...graftingInput,
+    TechnicianPersonID: 22,
+    Workers: [{ PersonID: 26 }],
+  };
+  assert.ok((await create(input)).fieldErrors?.["Workers.0.PersonID"]);
+  assert.ok((await update(7, input)).fieldErrors?.["Workers.0.PersonID"]);
+  assert.equal(writes, 0);
 });
 
 test("editing operational fields preserves a historical technician when no replacement was selected", async () => {

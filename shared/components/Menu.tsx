@@ -4,6 +4,10 @@ import GreenhouseButton from "./GreenhouseButton";
 import { formatPersianDate, formatTehranTime } from "@/shared/dates/calendar";
 import { useServerDay, useServerTime } from "@/shared/dates/ServerClock";
 import {
+  dashboardTitles,
+  type DashboardPath,
+} from "@/shared/navigation/dashboard-titles";
+import {
   AppstoreOutlined,
   BorderOuterOutlined,
   CalendarOutlined,
@@ -42,6 +46,10 @@ type MenuItem = {
   submenu?: { title: string; page: string; icon?: React.ReactNode }[];
 };
 
+function menuLink(page: DashboardPath, icon: React.ReactNode) {
+  return { title: dashboardTitles[page], page, icon };
+}
+
 export default function DashboardMenu({
   open,
   onClose,
@@ -57,104 +65,40 @@ export default function DashboardMenu({
   const [expandedTitle, setExpandedTitle] = useState<string | null>();
 
   const menuItems: MenuItem[] = [
-    {
-      icon: <HomeOutlined />,
-      title: "داشبورد",
-      page: "/dashboard",
-    },
+    menuLink("/dashboard", <HomeOutlined />),
     {
       icon: <FolderOutlined />,
       title: "اطلاعات پایه",
       submenu: [
-        {
-          title: "اشخاص",
-          page: "/dashboard/people",
-          icon: <UsergroupAddOutlined />,
-        },
-        {
-          title: "تامین‌کنندگان",
-          page: "/dashboard/suppliers",
-          icon: <ShopOutlined />,
-        },
-        {
-          title: "گلخانه‌ها",
-          page: "/dashboard/greenhouse",
-          icon: <GatewayOutlined />,
-        },
-        {
-          title: "انواع گیاه",
-          page: "/dashboard/plants",
-          icon: <FileTextOutlined />,
-        },
-        {
-          title: "واریته - رقم",
-          page: "/dashboard/plantvarities",
-          icon: <AppstoreOutlined />,
-        },
-        {
-          title: "مراحل رشد",
-          page: "/dashboard/growthstages",
-          icon: <RiseOutlined />,
-        },
-        {
-          title: "انبارها",
-          page: "/dashboard/warehouses",
-          icon: <ContainerOutlined />,
-        },
-        {
-          title: "اتاق‌های ریکاوری",
-          page: "/dashboard/nursery-rooms",
-          icon: <BorderOuterOutlined />,
-        },
+        menuLink("/dashboard/people", <UsergroupAddOutlined />),
+        menuLink("/dashboard/suppliers", <ShopOutlined />),
+        menuLink("/dashboard/greenhouse", <GatewayOutlined />),
+        menuLink("/dashboard/plants", <FileTextOutlined />),
+        menuLink("/dashboard/plantvarities", <AppstoreOutlined />),
+        menuLink("/dashboard/growthstages", <RiseOutlined />),
+        menuLink("/dashboard/warehouses", <ContainerOutlined />),
+        menuLink("/dashboard/nursery-rooms", <BorderOuterOutlined />),
       ],
     },
     {
       icon: <ExperimentOutlined />,
       title: "مدیریت بذر",
       submenu: [
-        {
-          title: "بسته‌های بذر",
-          page: "/dashboard/seed-package",
-          icon: <InboxOutlined />,
-        },
-        {
-          title: "انبارداری بذر",
-          page: "/dashboard/seed-warehousing",
-          icon: <DatabaseOutlined />,
-        },
+        menuLink("/dashboard/seed-package", <InboxOutlined />),
+        menuLink("/dashboard/seed-warehousing", <DatabaseOutlined />),
       ],
     },
-    {
-      icon: <ShoppingCartOutlined />,
-      title: "ثبت سفارش",
-      page: "/dashboard/orders",
-    },
+    menuLink("/dashboard/orders", <ShoppingCartOutlined />),
     {
       icon: <ContainerOutlined />,
       title: "فرآیند تولید نشای پیوندی",
       submenu: [
-        {
-          title: "کاشت بذور پایه و پیوندک",
-          page: "/dashboard/seed-planting",
-          icon: <ContainerOutlined />,
-        },
-        {
-          title: "رشد نشاء های پایه و پیوندک",
-          page: "/dashboard/start-seedling-cycle",
-          icon: <RetweetOutlined />,
-        },
-        {
-          title: "پیوند زنی",
-          page: "/dashboard/grafting",
-          icon: <ToolOutlined />,
-        },
+        menuLink("/dashboard/seed-planting", <ContainerOutlined />),
+        menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
+        menuLink("/dashboard/grafting", <ToolOutlined />),
       ],
     },
-    {
-      icon: <MedicineBoxOutlined />,
-      title: "اتاق ریکاوری",
-      page: "/dashboard/recoveryRoom",
-    },
+    menuLink("/dashboard/recoveryRoom", <MedicineBoxOutlined />),
   ];
 
   const activeGroup = menuItems.find((item) =>
