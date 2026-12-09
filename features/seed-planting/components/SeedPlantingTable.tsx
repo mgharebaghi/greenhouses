@@ -4,17 +4,13 @@ import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
 
-import type { getSeedPlantings as SeedPlantingsQuery } from "@/features/seed-planting/actions";
+import type { SeedPlantingDetails } from "../types/details";
 import type { Column } from "@/shared/components/Table";
-type SeedPlantingDetails = Awaited<
-  ReturnType<typeof SeedPlantingsQuery>
->[number];
 
 import {
   deleteSeedPlanting,
   getSeedPlantings,
 } from "@/features/seed-planting/actions";
-import type { SeedPlantingRecord } from "@/features/seed-planting/types/record";
 import DeleteModal, { DeleteModalProps } from "@/shared/components/DeleteModal";
 import DetailModal, { InfoCard } from "@/shared/components/DetailModal";
 import InsertionRow from "@/shared/components/InsertionRow";
@@ -46,46 +42,40 @@ export default function SeedPlantingTable({
   );
   const [formModal, setFormModal] = useState<{
     open: boolean;
-    record: SeedPlantingRecord | null;
+    record: SeedPlantingDetails | null;
   }>({
     open: false,
     record: null,
   });
 
   const getVarietyName = (record: SeedPlantingDetails) => {
-    if (!record?.Tbl_Orders) return "---";
+    if (!record?.order) return "---";
 
     let packageData = null;
     if (record.SeedType === true) {
       // Scion
-      packageData =
-        record.Tbl_Orders.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage;
+      packageData = record.order.scionPackage;
     } else if (record.SeedType === false) {
       // Rootstock
-      packageData =
-        record.Tbl_Orders
-          .Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage;
+      packageData = record.order.rootstockPackage;
     }
 
-    if (packageData && packageData.Tbl_plantVariety) {
-      return packageData.Tbl_plantVariety.VarietyName || "نامشخص";
+    if (packageData && packageData.variety) {
+      return packageData.variety.VarietyName || "نامشخص";
     }
 
     return "---";
   };
   const getSeedPackageInfo = (record: SeedPlantingDetails) => {
-    if (!record?.Tbl_Orders) return null;
+    if (!record?.order) return null;
 
     let packageData = null;
     if (record.SeedType === true) {
       // Scion
-      packageData =
-        record.Tbl_Orders.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage;
+      packageData = record.order.scionPackage;
     } else if (record.SeedType === false) {
       // Rootstock
-      packageData =
-        record.Tbl_Orders
-          .Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage;
+      packageData = record.order.rootstockPackage;
     }
 
     return packageData;
@@ -97,9 +87,9 @@ export default function SeedPlantingTable({
     }),
     {
       title: "کد سفارش",
-      dataIndex: "Tbl_Orders",
+      dataIndex: "order",
       key: "OrderCode",
-      render: (order: SeedPlantingDetails["Tbl_Orders"]) => (
+      render: (order: SeedPlantingDetails["order"]) => (
         <span className="font-semibold text-slate-700">
           {order?.OrderCode || "-"}
         </span>
@@ -107,9 +97,9 @@ export default function SeedPlantingTable({
     },
     {
       title: "گلخانه",
-      dataIndex: "Tbl_Greenhouses",
+      dataIndex: "greenhouse",
       key: "Greenhouse",
-      render: (gh: SeedPlantingDetails["Tbl_Greenhouses"]) => (
+      render: (gh: SeedPlantingDetails["greenhouse"]) => (
         <span className="text-slate-600">{gh?.GreenhouseName || "-"}</span>
       ),
     },
@@ -118,10 +108,7 @@ export default function SeedPlantingTable({
       dataIndex: "SeedType",
       key: "SeedType",
       render: (_: unknown, record: SeedPlantingDetails) =>
-        renderSeedInfo(
-          record.SeedType,
-          getSeedPackageInfo(record)?.Tbl_plantVariety,
-        ),
+        renderSeedInfo(record.SeedType, getSeedPackageInfo(record)?.variety),
     },
     {
       title: "تاریخ کاشت",
@@ -145,9 +132,9 @@ export default function SeedPlantingTable({
     },
     {
       title: "تکنسین",
-      dataIndex: "Tbl_People",
+      dataIndex: "technician",
       key: "Technician",
-      render: (p: SeedPlantingDetails["Tbl_People"]) => (
+      render: (p: SeedPlantingDetails["technician"]) => (
         <span>{p ? `${p.FirstName} ${p.LastName}` : "-"}</span>
       ),
     },
@@ -160,7 +147,7 @@ export default function SeedPlantingTable({
             setDeleteModal({
               open: true,
               id: record.ID,
-              name: `کشت سفارش ${record.Tbl_Orders?.OrderCode}`,
+              name: `کشت سفارش ${record.order?.OrderCode}`,
               onClose: () => setDeleteModal(null),
               onDelete: handleDelete,
             })
@@ -206,14 +193,14 @@ export default function SeedPlantingTable({
     });
     const csv = generateCsv(csvConfig)(
       data.map((d) => ({
-        OrderCode: d.Tbl_Orders?.OrderCode,
-        Greenhouse: d.Tbl_Greenhouses?.GreenhouseName || "",
+        OrderCode: d.order?.OrderCode,
+        Greenhouse: d.greenhouse?.GreenhouseName || "",
         SeedType: d.SeedType ? "Scion" : "Rootstock",
         Variety: getVarietyName(d),
         PlantingDate: d.PlantingDate,
         Count: d.SeedPlantingNumber,
-        Technician: d.Tbl_People
-          ? `${d.Tbl_People.FirstName} ${d.Tbl_People.LastName}`
+        Technician: d.technician
+          ? `${d.technician.FirstName} ${d.technician.LastName}`
           : "",
       })),
     );
@@ -244,7 +231,7 @@ export default function SeedPlantingTable({
         <DetailModal
           open={viewModal}
           onClose={() => setViewModal(false)}
-          title={`جزئیات کشت - سفارش ${viewRecord.Tbl_Orders?.OrderCode || ""}`}
+          title={`جزئیات کشت - سفارش ${viewRecord.order?.OrderCode || ""}`}
           icon={<ExperimentOutlined />}
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -252,10 +239,10 @@ export default function SeedPlantingTable({
               title="اطلاعات کلی کشت"
               icon={<ExperimentOutlined />}
               items={[
-                { label: "کد سفارش", value: viewRecord.Tbl_Orders?.OrderCode },
+                { label: "کد سفارش", value: viewRecord.order?.OrderCode },
                 {
                   label: "گلخانه",
-                  value: viewRecord.Tbl_Greenhouses?.GreenhouseName || "—",
+                  value: viewRecord.greenhouse?.GreenhouseName || "—",
                 },
                 {
                   label: "نوع بذر",
@@ -276,8 +263,8 @@ export default function SeedPlantingTable({
                 },
                 {
                   label: "تکنسین",
-                  value: viewRecord.Tbl_People
-                    ? `${viewRecord.Tbl_People.FirstName} ${viewRecord.Tbl_People.LastName}`
+                  value: viewRecord.technician
+                    ? `${viewRecord.technician.FirstName} ${viewRecord.technician.LastName}`
                     : "—",
                 },
               ]}
@@ -319,7 +306,7 @@ export default function SeedPlantingTable({
                       },
                       {
                         label: "تامین کننده",
-                        value: seedPkg.Tbl_suppliers?.CompanyName || "—",
+                        value: seedPkg.supplier?.CompanyName || "—",
                       },
                       {
                         label: "شماره پارت/سریال",

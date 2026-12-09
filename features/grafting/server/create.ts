@@ -3,10 +3,12 @@ import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { parseInput } from "@/shared/validation/input";
 
-import { prisma } from "@/server/db/prisma";
+import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import { createGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { resolveTechnicianId } from "./technicians";
+import { resolveWorkerIds } from "./workers";
 
 export async function createGraftingOperation(
   input: unknown,
@@ -17,7 +19,12 @@ export async function createGraftingOperation(
       createGraftingOperationSchema,
       input,
     );
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await serializableTransaction(async (tx) => {
+      const technicianId = await resolveTechnicianId(
+        tx,
+        mainData.TechnicianPersonID,
+      );
+      const workerIds = await resolveWorkerIds(tx, Workers);
       // 1. Create the main operation record
       const operation = await tx.tbl_GraftingOperation.create({
         data: {
@@ -32,16 +39,16 @@ export async function createGraftingOperation(
           PlantingBedRatio: mainData.PlantingBedRatio || 0,
           GraftingClamp: mainData.GraftingClamp,
           GraftingStick: mainData.GraftingStick,
-          GraftingTechnicianID: mainData.GraftingTechnicianID,
+          GraftingTechnicianID: technicianId,
         },
       });
 
       // 2. Create worker records
-      if (Workers && Workers.length > 0) {
+      if (workerIds.length > 0) {
         await tx.tbl_GraftWorkers.createMany({
-          data: Workers.map((worker) => ({
+          data: workerIds.map((workerId) => ({
             GraftingOperationID: operation.ID,
-            GraftWorkerID: worker.PersonID,
+            GraftWorkerID: workerId,
           })),
         });
       }

@@ -20,5 +20,5 @@ export const seedPlantingInputSchema = z.object({
   PlantingBed: optionalText(50),
   PlantingBedRatio: optionalNumber,
   GerminationDate: optionalDate,
-  TechnicianID: optionalId,
+  TechnicianPersonID: optionalId,
 });

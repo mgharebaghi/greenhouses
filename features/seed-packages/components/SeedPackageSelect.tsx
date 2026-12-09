@@ -9,11 +9,11 @@ type PackageChoice = Pick<
   SeedPackageDetails,
   "ID" | "SerialNumber" | "PackageType" | "ProducerCompany"
 > &
-  Partial<Pick<SeedPackageDetails, "Tbl_suppliers">>;
+  Partial<Pick<SeedPackageDetails, "supplier">>;
 
 function packageOption(pkg: PackageChoice) {
   const code = pkg.SerialNumber || String(pkg.ID);
-  const supplier = pkg.Tbl_suppliers ? supplierName(pkg.Tbl_suppliers) : "—";
+  const supplier = pkg.supplier ? supplierName(pkg.supplier) : "—";
   const supplierLabel = supplier === "—" ? "تأمین‌کننده نامشخص" : supplier;
   const packageType = pkg.PackageType?.trim() || "نوع بسته نامشخص";
   const company = pkg.ProducerCompany?.trim();

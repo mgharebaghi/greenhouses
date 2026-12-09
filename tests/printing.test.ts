@@ -16,7 +16,7 @@ import { renderSeedInfo, SeedTypePicker } from "../shared/components/SeedType";
 test("seed type labels match between the picker and table, including legacy nulls", () => {
   const rootstock = {
     VarietyName: "Variety A",
-    Tbl_Plants: { CommonName: "گوجه‌فرنگی" },
+    plant: { CommonName: "گوجه‌فرنگی" },
   };
   const picker = renderToStaticMarkup(
     createElement(SeedTypePicker, { value: false, onChange() {}, rootstock }),
@@ -77,16 +77,15 @@ test("order certificate keeps A4 dimensions, order and customer information afte
     ProjectManager: null,
     RootstockID: null,
     ScionID: null,
-    QRCode: null,
-    Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
+    customer: {
       FirstName: "علی",
       LastName: "احمدی",
       NationalCode: "1234567890",
     },
-    Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: null,
-    Tbl_suppliers: null,
-    Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: null,
-    Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: null,
+    projectManager: null,
+    supplier: null,
+    rootstockPackage: null,
+    scionPackage: null,
   };
   const html = renderToStaticMarkup(
     createElement(OrderCertificate, {

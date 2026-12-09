@@ -1,5 +1,5 @@
 import { formatPersianDate } from "@/shared/dates/calendar";
-import { getOrderById } from "@/features/orders/server/queries";
+import { getPublicOrderById } from "@/features/orders/server/queries";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { publicOrderUrl } from "@/shared/config/public-urls";
 import {
@@ -19,13 +19,12 @@ export default async function PublicOrderScanPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const order = await getOrderById(Number(id));
+  const order = await getPublicOrderById(Number(id));
 
   if (!order) return notFound();
 
-  const rootstockPkg =
-    order.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage;
-  const scionPkg = order.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage;
+  const rootstockPkg = order.rootstockPackage;
+  const scionPkg = order.scionPackage;
 
   const boldFont = { fontFamily: "IransansB, sans-serif" };
   const regFont = { fontFamily: "IransansR, sans-serif" };
@@ -110,8 +109,8 @@ export default async function PublicOrderScanPage({
                   className="text-base text-slate-800 dark:text-white"
                   style={boldFont}
                 >
-                  {order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People
-                    ? `${order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.FirstName} ${order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.LastName}`
+                  {order.customer
+                    ? `${order.customer.FirstName} ${order.customer.LastName}`
                     : "---"}
                 </span>
               </div>
@@ -123,8 +122,8 @@ export default async function PublicOrderScanPage({
                   className="text-base text-slate-800 dark:text-white"
                   style={boldFont}
                 >
-                  {order.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People
-                    ? `${order.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.FirstName} ${order.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.LastName}`
+                  {order.projectManager
+                    ? `${order.projectManager.FirstName} ${order.projectManager.LastName}`
                     : "---"}
                 </span>
               </div>
@@ -149,8 +148,8 @@ export default async function PublicOrderScanPage({
                   className="text-base text-slate-800 dark:text-white"
                   style={boldFont}
                 >
-                  {order.Tbl_suppliers?.CompanyName ||
-                    `${order.Tbl_suppliers?.FirstName || ""} ${order.Tbl_suppliers?.LastName || ""}` ||
+                  {order.supplier?.CompanyName ||
+                    `${order.supplier?.FirstName || ""} ${order.supplier?.LastName || ""}` ||
                     "---"}
                 </span>
               </div>
@@ -163,7 +162,7 @@ export default async function PublicOrderScanPage({
                   className="text-base text-slate-800 dark:text-white font-mono"
                   style={boldFont}
                 >
-                  {order.Tbl_suppliers?.LicenseNumber || "P-88432-FA"}
+                  {order.supplier?.LicenseNumber || "P-88432-FA"}
                 </span>
               </div>
             </div>
@@ -193,7 +192,7 @@ export default async function PublicOrderScanPage({
                   className="text-2xl text-slate-800 dark:text-white mb-3 leading-relaxed"
                   style={boldFont}
                 >
-                  {rootstockPkg?.Tbl_plantVariety?.VarietyName || "---"}
+                  {rootstockPkg?.variety?.VarietyName || "---"}
                 </p>
                 <div className="flex items-center gap-4 text-xs">
                   <span className="text-slate-400 font-mono">
@@ -219,7 +218,7 @@ export default async function PublicOrderScanPage({
                   className="text-2xl text-slate-800 dark:text-white mb-3 leading-relaxed"
                   style={boldFont}
                 >
-                  {scionPkg?.Tbl_plantVariety?.VarietyName || "---"}
+                  {scionPkg?.variety?.VarietyName || "---"}
                 </p>
                 <div className="flex items-center gap-4 text-xs">
                   <span className="text-slate-400 font-mono">

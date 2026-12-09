@@ -1,6 +1,8 @@
 "use client";
 
-import { FieldFeedback, Select } from "@/shared/components/FormControls";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import { personOptionLabel } from "@/features/people/domain/options";
+import { FieldFeedback } from "@/shared/components/FormControls";
 
 import {
   DeleteOutlined,
@@ -11,17 +13,19 @@ import { Tooltip } from "antd";
 import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { useState } from "react";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
-import { GraftingFormData } from "../types";
+import type { GraftingFormData, GraftingOperationWithDetails } from "../types";
 import WorkerQRModal from "./WorkerQRModal";
 
 interface GraftingWorkersProps {
   people: GraftingFormData["people"];
+  savedWorkers?: GraftingOperationWithDetails["workers"];
   loading?: boolean;
   orderCode: string; // Passed from parent
 }
 
 export default function GraftingWorkers({
   people,
+  savedWorkers = [],
   orderCode,
 }: GraftingWorkersProps) {
   const { control, watch } = useFormContext();
@@ -41,27 +45,25 @@ export default function GraftingWorkers({
   // Watch OrderID from form for QR link
   const orderID = watch("OrderID");
 
-  // Options for Selects
-  const nameOptions = people.map((p) => ({
-    value: p.ID,
-    label: `${p.FirstName} ${p.LastName} - ${p.NationalCode || "---"}`,
-    personCode: p.PersonCode,
-  }));
-
-  const codeOptions = people.map((p) => ({
-    value: p.ID,
-    label: p.PersonCode || "---",
-    name: `${p.FirstName} ${p.LastName}`,
-  }));
+  const historicalPerson = (value: number) =>
+    savedWorkers.find((worker) => worker.GraftWorkerID === -value)?.person;
 
   // Helper to print QR
   const handlePrint = (index: number) => {
     const workerId = watch(`Workers.${index}.PersonID`);
-    const worker = people.find((p) => p.ID === workerId);
-    if (worker && orderCode && orderID) {
+    const worker =
+      workerId > 0
+        ? people.find((person) => person.id === workerId)
+        : undefined;
+    const historical = historicalPerson(workerId);
+    if ((worker || historical) && orderCode && orderID) {
       setSelectedWorkerForPrint({
-        workerName: `${worker.FirstName} ${worker.LastName}`,
-        personCode: worker.PersonCode || "---",
+        workerName:
+          worker?.label ??
+          [historical?.FirstName, historical?.LastName]
+            .filter(Boolean)
+            .join(" "),
+        personCode: worker?.personCode || historical?.PersonCode || "---",
         orderCode: orderCode,
         orderID: orderID,
       });
@@ -71,15 +73,6 @@ export default function GraftingWorkers({
 
   return (
     <div className="bg-white dark:bg-slate-800 p-3 sm:p-5 rounded-2xl border-2 border-green-500/30 shadow-sm transition-all duration-300 relative">
-      {/* Header Labels matching the mockup */}
-      <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-3 mb-2 px-2 text-sm font-bold text-slate-700 dark:text-slate-300 text-center">
-        <div className="hidden sm:col-span-3 sm:block"></div> {/* Icons */}
-        <div className="min-w-0 sm:col-span-5 text-right sm:pr-2">
-          نام و کد ملی پیوندزن
-        </div>
-        <div className="min-w-0 sm:col-span-4 text-right sm:pr-2">کد افراد</div>
-      </div>
-
       <div className="space-y-3">
         {fields.map((item, index) => {
           return (
@@ -116,42 +109,36 @@ export default function GraftingWorkers({
               </div>
 
               {/* Name & National Code Select */}
-              <div className="min-w-0 sm:col-span-5">
+              <div className="col-span-2 min-w-0 sm:col-span-9">
                 <Controller
                   control={control}
                   name={`Workers.${index}.PersonID`}
                   rules={{ deps: "Workers" }}
                   render={({ field, fieldState }) => (
                     <>
-                      <Select
+                      <PersonSelect
                         {...field}
-                        showSearch
-                        optionFilterProp="label"
-                        options={nameOptions}
+                        aria-label="نام و کد ملی پیوندزن"
+                        placeholder="جست‌وجوی نام یا کد ملی پیوندزن"
+                        people={people}
+                        labelRender={({ value, label }) => {
+                          const person = historicalPerson(Number(value));
+                          return person
+                            ? personOptionLabel({
+                                id: Number(value),
+                                label:
+                                  [person.FirstName, person.LastName]
+                                    .filter(Boolean)
+                                    .join(" ") || "بدون نام",
+                                legal: false,
+                                nationalCode: person.NationalCode ?? null,
+                              })
+                            : label;
+                        }}
                         status={fieldState.invalid ? "error" : ""}
                       />
                       <FieldFeedback message={fieldState.error?.message} />
                     </>
-                  )}
-                />
-              </div>
-
-              {/* Person Code Select */}
-              <div className="min-w-0 sm:col-span-4">
-                <Controller
-                  control={control}
-                  name={`Workers.${index}.PersonID`} // Same Name!
-                  rules={{ deps: "Workers" }}
-                  render={({ field, fieldState }) => (
-                    <Select
-                      {...field}
-                      showSearch
-                      placeholder=""
-                      optionFilterProp="label"
-                      options={codeOptions}
-                      status={fieldState.invalid ? "error" : ""}
-                      // Same logic: changing this updates the value in form state, syncing the other Select.
-                    />
                   )}
                 />
               </div>

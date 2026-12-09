@@ -2,57 +2,113 @@
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 
+import {
+  loadRegistryOptions,
+  hasPersonRegistryLink,
+  linkedPersonNameSelect,
+  linkedPersonWithCodeSelect,
+  displayLinkedPerson,
+  displayLinkedPersonWithCode,
+} from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
+import { getProductionOrderOptions } from "@/features/orders/server/read";
 import { GraftingFormData, GraftingListResponse } from "../types";
+import { getTechnicianOptions } from "./technicians";
 
 export async function getGraftingFormData(): Promise<GraftingFormData> {
   try {
     await requireSession();
-    const orders = await prisma.tbl_Orders.findMany({
-      select: {
-        ID: true,
-        OrderCode: true,
-        OrderCount: true,
-      },
-      orderBy: { ID: "desc" },
-    });
-
-    const people = await prisma.tbl_People.findMany({
-      where: {
-        // You might want to filter by active status or specific roles here if applicable
-      },
-      select: {
-        ID: true,
-        FirstName: true,
-        LastName: true,
-        NationalCode: true,
-        PersonCode: true,
-      },
-      orderBy: { LastName: "asc" },
-    });
-
-    return { orders, people };
+    const [orders, people, technicians] = await Promise.all([
+      getProductionOrderOptions(),
+      loadRegistryOptions(prisma, "natural", { includePersonCode: true }),
+      getTechnicianOptions(prisma),
+    ]);
+    return {
+      orders,
+      people,
+      technicians,
+    };
   } catch (error) {
     throw readError(error);
   }
 }
 
+const operationSelect = {
+  ID: true,
+  OrderID: true,
+  ColdRoomExitDate: true,
+  GraftingDate: true,
+  TrayNumber: true,
+  CellPerTrayNumber: true,
+  CellHeight: true,
+  TrayMaterial: true,
+  PlantingBed: true,
+  PlantingBedRatio: true,
+  GraftingClamp: true,
+  GraftingStick: true,
+  GraftingTechnicianID: true,
+} as const;
+
 export async function getAllGraftingOperations(): Promise<GraftingListResponse> {
   try {
     await requireSession();
-    const data = await prisma.tbl_GraftingOperation.findMany({
-      include: {
-        Tbl_Orders: true,
-        Tbl_People: true, // Technician
+    const linked = await hasPersonRegistryLink();
+    const personName = linkedPersonNameSelect(linked);
+    const operations = await prisma.tbl_GraftingOperation.findMany({
+      select: {
+        ...operationSelect,
+        Tbl_Orders: {
+          select: {
+            ID: true,
+            OrderCode: true,
+            CustomerID: true,
+            SupplierID: true,
+            ProjectManager: true,
+            OrderDate: true,
+            OrderCount: true,
+            RootstockID: true,
+            ScionID: true,
+          },
+        },
+        Tbl_People: { select: personName },
         Tbl_GraftWorkers: {
-          include: {
-            Tbl_People: true,
+          select: {
+            ID: true,
+            GraftingOperationID: true,
+            GraftWorkerID: true,
+            Tbl_People: {
+              select: {
+                ID: true,
+                PersonCode: true,
+                ...linkedPersonWithCodeSelect(linked),
+              },
+            },
           },
         },
       },
       orderBy: { ID: "desc" },
     });
-    return { status: "ok", data };
+    return {
+      status: "ok",
+      data: operations.map(
+        ({
+          Tbl_Orders: order,
+          Tbl_People: technician,
+          Tbl_GraftWorkers,
+          ...operation
+        }) => ({
+          ...operation,
+          order,
+          technician: displayLinkedPerson(technician),
+          workers: Tbl_GraftWorkers.map(
+            ({ Tbl_People: person, ...worker }) => ({
+              ...worker,
+              person: displayLinkedPersonWithCode(person),
+            }),
+          ),
+        }),
+      ),
+    };
   } catch (error) {
     return { status: "error", message: readError(error).message };
   }

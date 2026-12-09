@@ -1,3 +1,5 @@
+import type { PersonChoice } from "@/features/people/types/options";
+
 // Plain transport contracts. No ORM or framework dependencies.
 export type SupplierRecord = {
   ID: number;
@@ -15,7 +17,5 @@ export type SupplierRecord = {
   LicenseNumber: string | null;
 };
 
-export type SupplierPersonOption = Pick<
-  SupplierRecord,
-  "ID" | "Legal" | "CompanyName" | "FirstName" | "LastName"
-> & { PersonCode: string | null };
+export type SupplierPersonOption = PersonChoice &
+  Pick<SupplierRecord, "FirstName" | "LastName">;

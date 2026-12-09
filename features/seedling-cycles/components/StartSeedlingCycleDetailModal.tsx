@@ -57,7 +57,7 @@ export default function StartSeedlingCycleDetailModal({
     <DetailModal
       open={open}
       onClose={onCancel}
-      title={`جزئیات سیکل نشاء - ${record.Tbl_Orders?.OrderCode || ""}`}
+      title={`جزئیات سیکل نشاء - ${record.order?.OrderCode || ""}`}
       icon={<ExperimentOutlined />}
       width={850}
     >
@@ -67,7 +67,7 @@ export default function StartSeedlingCycleDetailModal({
           title="اطلاعات پایه و سفارش"
           icon={<BarcodeOutlined />}
           items={[
-            { label: "کد سفارش", value: record.Tbl_Orders?.OrderCode || "---" },
+            { label: "کد سفارش", value: record.order?.OrderCode || "---" },
             {
               label: "نوع بذر",
               value: renderSeedType(record.SeedType),
@@ -78,16 +78,13 @@ export default function StartSeedlingCycleDetailModal({
                 record.SeedType == null
                   ? "---"
                   : (record.SeedType
-                      ? record.Tbl_Orders
-                          ?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                          ?.Tbl_plantVariety?.VarietyName
-                      : record.Tbl_Orders
-                          ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                          ?.Tbl_plantVariety?.VarietyName) || "---",
+                      ? record.order?.scionPackage?.variety?.VarietyName
+                      : record.order?.rootstockPackage?.variety?.VarietyName) ||
+                    "---",
             },
             {
               label: "گلخانه (نرسری)",
-              value: record.Tbl_Greenhouses?.GreenhouseName || "---",
+              value: record.greenhouse?.GreenhouseName || "---",
             },
             { label: "نام سالن", value: record.SalonName || "---" },
             {
@@ -163,7 +160,7 @@ export default function StartSeedlingCycleDetailModal({
                       />
                     </div>
                     <span className="text-xs font-mono font-bold text-slate-500 mt-2 bg-slate-100 px-2 py-0.5 rounded">
-                      {record.Tbl_Orders?.OrderCode}
+                      {record.order?.OrderCode}
                     </span>
                   </div>
                 ),

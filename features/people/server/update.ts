@@ -4,7 +4,8 @@ import { requireSession } from "@/server/auth/require-session";
 import { prisma } from "@/server/db/prisma";
 import { parseInput, recordIdSchema } from "@/shared/validation/input";
 import { revalidatePath } from "next/cache";
-import { personUpdateSchema, peopleReadDTO } from "../schema";
+import { personUpdateSchema } from "../schema";
+import { peopleReadDTO, personReadSelection } from "./read-dto";
 import type { PersonActionResponse } from "../types";
 
 export async function updatePerson(params: {
@@ -20,7 +21,7 @@ export async function updatePerson(params: {
     const person = await prisma.tbl_People_Companies.update({
       where: { ID: id, ...(keepNationalCode ? { Legal: true } : {}) },
       data,
-      include: { Tbl_PeoplePosts: { select: { PostName: true, ID: true } } },
+      select: personReadSelection,
     });
     revalidatePath("/dashboard/people");
     return {

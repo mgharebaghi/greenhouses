@@ -6,31 +6,27 @@ import type { OrderRecord } from "@/features/orders/types/record";
 import type { PersonRecord } from "@/features/people/types/record";
 import { z } from "zod";
 import { createGraftingOperationSchema } from "../schema";
+import type { PersonOption } from "@/features/people/types/options";
+import type { ProductionOrderOption } from "@/features/orders/types/options";
 import type { FieldErrors } from "@/shared/contracts/action-result";
 
 export type GraftingCreateDTO = z.infer<typeof createGraftingOperationSchema>;
 
 export type GraftingOperationWithDetails = GraftingOperationRecord & {
-  Tbl_Orders: OrderRecord | null;
-  Tbl_People: PersonRecord | null; // Technician
-  Tbl_GraftWorkers: (GraftWorkerRecord & {
-    Tbl_People: PersonRecord | null;
+  order: OrderRecord | null;
+  technician: Pick<PersonRecord, "FirstName" | "LastName"> | null;
+  workers: (GraftWorkerRecord & {
+    person: Pick<
+      PersonRecord,
+      "ID" | "FirstName" | "LastName" | "PersonCode" | "NationalCode"
+    > | null;
   })[];
 };
 
 export interface GraftingFormData {
-  orders: {
-    ID: number;
-    OrderCode: string | null;
-    OrderCount: number | null;
-  }[];
-  people: {
-    ID: number;
-    FirstName: string | null;
-    LastName: string | null;
-    NationalCode: string | null;
-    PersonCode: string | null;
-  }[];
+  orders: ProductionOrderOption[];
+  technicians: PersonOption[];
+  people: (PersonOption & { personCode?: string | null })[];
 }
 
 export type GraftingListResponse = {

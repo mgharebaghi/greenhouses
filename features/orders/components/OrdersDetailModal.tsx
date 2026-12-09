@@ -30,22 +30,19 @@ export default function OrdersDetailModal({
 }: OrdersDetailModalProps) {
   if (!data) return null;
 
-  const rootstockIdx =
-    data.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage;
-  const scionIdx = data.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage;
+  const rootstockIdx = data.rootstockPackage;
+  const scionIdx = data.scionPackage;
 
-  const getSeedInfo = (
-    pkg: OrderDetails["Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage"],
-  ) => {
+  const getSeedInfo = (pkg: OrderDetails["rootstockPackage"]) => {
     if (!pkg) return { variety: "—", producer: "—", packageCode: "—" };
-    const variety = pkg.Tbl_plantVariety?.VarietyName || "—";
-    const plant = pkg.Tbl_plantVariety?.Tbl_Plants?.CommonName || "";
+    const variety = pkg.variety?.VarietyName || "—";
+    const plant = pkg.variety?.plant?.CommonName || "";
     const producer =
       pkg.ProducerCompany ||
-      (pkg.Tbl_suppliers
-        ? pkg.Tbl_suppliers.Legal
-          ? pkg.Tbl_suppliers.CompanyName
-          : `${pkg.Tbl_suppliers.FirstName} ${pkg.Tbl_suppliers.LastName}`
+      (pkg.supplier
+        ? pkg.supplier.Legal
+          ? pkg.supplier.CompanyName
+          : `${pkg.supplier.FirstName} ${pkg.supplier.LastName}`
         : "—");
 
     return {
@@ -94,22 +91,22 @@ export default function OrdersDetailModal({
             items={[
               {
                 label: "مشتری",
-                value: data.Tbl_People_Tbl_Orders_CustomerIDToTbl_People
-                  ? `${data.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.FirstName} ${data.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.LastName}`
+                value: data.customer
+                  ? `${data.customer.FirstName} ${data.customer.LastName}`
                   : "—",
               },
               {
                 label: "مدیر پروژه",
-                value: data.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People
-                  ? `${data.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.FirstName} ${data.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.LastName}`
+                value: data.projectManager
+                  ? `${data.projectManager.FirstName} ${data.projectManager.LastName}`
                   : "—",
               },
               {
                 label: "نام مجری",
-                value: data.Tbl_suppliers
-                  ? data.Tbl_suppliers.Legal
-                    ? data.Tbl_suppliers.CompanyName
-                    : `${data.Tbl_suppliers.FirstName} ${data.Tbl_suppliers.LastName}`
+                value: data.supplier
+                  ? data.supplier.Legal
+                    ? data.supplier.CompanyName
+                    : `${data.supplier.FirstName} ${data.supplier.LastName}`
                   : "—",
               },
             ]}

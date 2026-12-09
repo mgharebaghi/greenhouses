@@ -506,6 +506,7 @@ export default function Table<T extends object>({
               pagination.onChange?.(page, size);
             }}
             showSizeChanger={pagination.showSizeChanger}
+            showQuickJumper={pagination.showQuickJumper}
             showTotal={pagination.showTotal}
           />
         )}

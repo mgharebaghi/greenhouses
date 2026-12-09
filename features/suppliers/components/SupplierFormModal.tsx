@@ -1,10 +1,11 @@
+import PersonSelect from "@/features/people/components/PersonSelect";
 import {
   Form,
   FormActions,
   FormGrid,
   FormItem,
   Input,
-  Select,
+  Radio,
 } from "@/shared/components/FormControls";
 import {
   createSupplier,
@@ -19,8 +20,7 @@ import { submitForm } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 import { validationOptions } from "@/shared/validation/input";
 
-import { useEffect, useState } from "react";
-import { supplierName } from "../domain/name";
+import { useEffect, useMemo, useState } from "react";
 import { supplierFieldsSchema, type SupplierInput } from "../schema";
 import type { SupplierDTO, SupplierPersonOption } from "../types";
 
@@ -31,6 +31,29 @@ type SupplierFormModalProps = {
   setMainData: (data: SupplierDTO[]) => void;
   setMainLoading: (loading: boolean) => void;
 };
+
+type SupplierTextField = {
+  name: keyof SupplierInput;
+  label: string;
+  required: boolean;
+  placeholder: string;
+  textArea?: boolean;
+};
+
+const executiveFields: SupplierTextField[] = [
+  {
+    name: "FirstName",
+    label: "نام مدیرعامل",
+    placeholder: "نام",
+    required: false,
+  },
+  {
+    name: "LastName",
+    label: "نام خانوادگی مدیرعامل",
+    placeholder: "نام خانوادگی",
+    required: false,
+  },
+];
 
 export default function SupplierFormModal({
   isOpen,
@@ -49,11 +72,21 @@ export default function SupplierFormModal({
   const [people, setPeople] = useState<SupplierPersonOption[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(false);
   const personId = Form.useWatch("People_CompaniesID", form);
-  const selectedPerson = people.find((person) => person.ID === personId);
+  const personKind = Form.useWatch("PersonKind", form);
+  const filteredPeople = useMemo(
+    () =>
+      personKind
+        ? people.filter((person) => person.legal === (personKind === "legal"))
+        : [],
+    [people, personKind],
+  );
+  const selectedPerson = filteredPeople.find(
+    (person) => person.id === personId,
+  );
   const originalPerson =
     record && record.People_CompaniesID === personId ? record : null;
   const person = selectedPerson ?? originalPerson;
-  const isLegal = person?.Legal === true;
+  const isLegal = personKind === "legal";
 
   const isEdit = !!record;
 
@@ -109,26 +142,25 @@ export default function SupplierFormModal({
       placeholder: "آدرس کامل...",
       textArea: true,
     },
-  ] satisfies Array<{
-    name: keyof SupplierInput;
-    label: string;
-    required: boolean;
-    placeholder: string;
-    textArea?: boolean;
-  }>;
+  ] satisfies SupplierTextField[];
 
   useEffect(() => {
     if (!isOpen) return;
     form.resetFields();
     if (record) {
       form.setFieldsValue({
-        People_CompaniesID: record.People_CompaniesID ?? undefined,
+        PersonKind:
+          record.Legal == null ? undefined : record.Legal ? "legal" : "natural",
+        People_CompaniesID:
+          record.Legal == null
+            ? undefined
+            : (record.People_CompaniesID ?? undefined),
+        FirstName: record.Legal === true ? (record.FirstName ?? "") : undefined,
+        LastName: record.Legal === true ? (record.LastName ?? "") : undefined,
         CompanyName: record.CompanyName,
         BrandName: record.BrandName,
         SupplierCountry: record.SupplierCountry,
         SupplierCity: record.SupplierCity,
-        FirstName: record.Legal ? record.FirstName : null,
-        LastName: record.Legal ? record.LastName : null,
         ContactEmail: record.ContactEmail,
         ContactTel: record.ContactTel ?? "",
         CompanyAddress: record.CompanyAddress,
@@ -191,7 +223,7 @@ export default function SupplierFormModal({
 
   // Theme configuration based on mode
 
-  const renderField = (field: (typeof fields)[number]) => (
+  const renderField = (field: SupplierTextField) => (
     <FormItem
       key={field.name}
       label={
@@ -255,10 +287,14 @@ export default function SupplierFormModal({
         onFinish={handleSubmit}
         onValuesChange={(changed) => {
           setMessage(null);
-          if ("People_CompaniesID" in changed)
+          if ("PersonKind" in changed)
             form.setFields([
-              { name: "FirstName", value: null, errors: [] },
-              { name: "LastName", value: null, errors: [] },
+              { name: "People_CompaniesID", value: undefined, errors: [] },
+            ]);
+          if ("PersonKind" in changed || "People_CompaniesID" in changed)
+            form.setFields([
+              { name: "FirstName", value: "", errors: [] },
+              { name: "LastName", value: "", errors: [] },
             ]);
         }}
         requiredMark={false}
@@ -274,47 +310,47 @@ export default function SupplierFormModal({
       >
         <FormGrid title="شخص مرتبط">
           <FormItem
+            name="PersonKind"
+            label="نوع شخص *"
+            rules={[{ required: true, message: "نوع شخص را انتخاب کنید." }]}
+          >
+            <Radio.Group disabled={loading || peopleLoading}>
+              <Radio value="natural">حقیقی</Radio>
+              <Radio value="legal">حقوقی</Radio>
+            </Radio.Group>
+          </FormItem>
+          <FormItem
             name="People_CompaniesID"
-            label="شخص حقیقی یا حقوقی *"
-            className="record-form-wide"
+            label="شخص مرتبط *"
             rules={[
               { required: true, message: "شخص را از فهرست انتخاب کنید." },
             ]}
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="جست‌وجوی نام یا کد شخص"
+            <PersonSelect
+              key={personKind}
+              placeholder={
+                !personKind
+                  ? "ابتدا نوع شخص را انتخاب کنید"
+                  : isLegal
+                    ? "جست‌وجوی نام شرکت یا شناسهٔ ملی"
+                    : "جست‌وجوی نام یا کد ملی"
+              }
               loading={peopleLoading}
-              disabled={loading || peopleLoading}
-              options={people.map((option) => ({
-                value: option.ID,
-                label: [
-                  supplierName({ ...option, Legal: option.Legal === true }),
-                  option.Legal ? "حقوقی" : "حقیقی",
-                  option.PersonCode || `شناسه ${option.ID}`,
-                ].join(" · "),
-              }))}
+              disabled={loading || peopleLoading || !personKind}
+              people={filteredPeople}
             />
           </FormItem>
           {person &&
-            (["FirstName", "LastName"] as const).map((name) => {
-              const label = name === "FirstName" ? "نام" : "نام خانوادگی";
-              return isLegal ? (
-                <FormItem
-                  key={`ceo-${name}`}
-                  name={name}
-                  label={`${label} مدیرعامل`}
-                  preserve={false}
-                >
-                  <Input disabled={loading} maxLength={150} />
-                </FormItem>
-              ) : (
-                <FormItem key={name} label={label}>
-                  <Input value={person[name] ?? ""} disabled />
-                </FormItem>
-              );
-            })}
+            (isLegal
+              ? executiveFields.map(renderField)
+              : (["FirstName", "LastName"] as const).map((name) => (
+                  <FormItem
+                    key={name}
+                    label={name === "FirstName" ? "نام" : "نام خانوادگی"}
+                  >
+                    <Input value={person[name] ?? ""} disabled />
+                  </FormItem>
+                )))}
         </FormGrid>
 
         <FormGrid title="اطلاعات بازرگانی" columns={3}>

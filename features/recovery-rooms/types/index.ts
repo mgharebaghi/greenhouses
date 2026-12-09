@@ -11,7 +11,7 @@ export type RecoveryRoomFormData = z.infer<typeof recoveryRoomSchema>;
 export type RecoveryWorkerDTO = GraftWorkerRecord & {
   // Reserved UI contract; current database has no loss column or recovery storage.
   LossPerWorker?: number | null;
-  Tbl_People: {
+  worker: {
     FirstName: string | null;
     LastName: string | null;
     NationalCode: string | null;
@@ -20,18 +20,18 @@ export type RecoveryWorkerDTO = GraftWorkerRecord & {
 };
 
 export type RecoveryGraftingOpDTO = GraftingOperationRecord & {
-  Tbl_Orders: {
+  order: {
     OrderCode: string | null;
-    Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
+    customer: {
       FirstName: string | null;
       LastName: string | null;
     } | null;
   } | null;
-  Tbl_GraftWorkers: RecoveryWorkerDTO[];
+  workers: RecoveryWorkerDTO[];
 };
 
 export type RecoveryRoomListItem = RecoveryRoomRecord & {
-  Tbl_GraftingOperation: RecoveryGraftingOpDTO | null;
+  operation: RecoveryGraftingOpDTO | null;
 };
 
 export type * from "./record";

@@ -67,6 +67,7 @@ model Tbl_People {
   Tbl_Orders_Tbl_Orders_CustomerIDToTbl_People     Tbl_Orders[]            @relation("Tbl_Orders_CustomerIDToTbl_People")
   Tbl_PeoplePosts                                  Tbl_PeoplePosts?        @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People_Tbl_PeoplePosts")
   Tbl_SeedPlanting                                 Tbl_SeedPlanting[]
+  RegistryLink                                     PersonRegistryLink?
 }
 
 model Tbl_PlantGrowthStage {
@@ -326,4 +327,14 @@ model Tbl_People_Companies {
   CompanyRegistrationCode String?          @db.NVarChar(50)
   Tbl_PeoplePosts         Tbl_PeoplePosts? @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People01_Tbl_PeoplePosts")
   Tbl_Suppliers           Tbl_Suppliers[]
+  LegacyLink              PersonRegistryLink?
+}
+
+model PersonRegistryLink {
+  RegistryPersonID Int                 @id(map: "PK_Tbl_PersonRegistryLink")
+  LegacyPersonID   Int                 @unique(map: "UQ_Tbl_PersonRegistryLink_LegacyPersonID")
+  RegistryPerson   Tbl_People_Companies @relation(fields: [RegistryPersonID], references: [ID], onDelete: Cascade, onUpdate: NoAction, map: "FK_Tbl_PersonRegistryLink_RegistryPerson")
+  LegacyPerson     Tbl_People           @relation(fields: [LegacyPersonID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_PersonRegistryLink_LegacyPerson")
+
+  @@map("Tbl_PersonRegistryLink")
 }

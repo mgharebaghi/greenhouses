@@ -37,7 +37,7 @@ export default function GrowthStageDetailModal({
         items={[
           {
             label: "واریته - رقم",
-            value: data.Tbl_plantVariety?.VarietyName || "---",
+            value: data.variety?.VarietyName || "---",
           },
           { label: "مرحله رشد (نام)", value: data.StageName || "---" },
           {

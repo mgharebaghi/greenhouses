@@ -2,7 +2,8 @@
 
 import { LeftOutlined, RightOutlined } from "@ant-design/icons";
 import React from "react";
-import { toPersianDigits } from "@/shared/utils/digits";
+import { toLatinDigits, toPersianDigits } from "@/shared/utils/digits";
+import { paginationPages } from "@/shared/table/data";
 import GreenhouseButton from "./GreenhouseButton";
 
 interface PaginationProps {
@@ -11,6 +12,7 @@ interface PaginationProps {
   pageSize: number;
   onChange: (page: number, pageSize: number) => void;
   showSizeChanger?: boolean;
+  showQuickJumper?: boolean;
   showTotal?: (total: number, range: [number, number]) => React.ReactNode;
 }
 
@@ -20,6 +22,7 @@ export default function Pagination({
   pageSize,
   onChange,
   showSizeChanger = true,
+  showQuickJumper = true,
   showTotal,
 }: PaginationProps) {
   if (total === 0) return null;
@@ -30,7 +33,7 @@ export default function Pagination({
   );
 
   const handlePageChange = (newPage: number) => {
-    if (newPage >= 1 && newPage <= totalPages) {
+    if (Number.isInteger(newPage) && newPage >= 1 && newPage <= totalPages) {
       onChange(newPage, pageSize);
     }
   };
@@ -46,8 +49,10 @@ export default function Pagination({
       className="border-t border-slate-200/60 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700/60 dark:bg-slate-800/50 sm:px-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex items-center text-xs text-slate-600 dark:text-slate-400">
-          {/* Minimal Total Count */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+          <span aria-live="polite">
+            صفحهٔ {toPersianDigits(current)} از {toPersianDigits(totalPages)}
+          </span>
           {showTotal ? (
             <span>
               {showTotal(total, [
@@ -80,30 +85,87 @@ export default function Pagination({
             </select>
           )}
 
-          <div className="flex items-center gap-1">
+          <div
+            dir="ltr"
+            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-slate-950/60"
+          >
             <GreenhouseButton
               aria-label="صفحهٔ قبلی"
               disabled={current === 1}
               onClick={() => handlePageChange(current - 1)}
-              variant="secondary"
-              icon={<RightOutlined />}
+              variant="ghost"
+              className="h-8 min-w-8"
+              icon={<LeftOutlined />}
             />
 
-            <span
-              aria-current="page"
-              className="grid size-9 place-items-center rounded-xl bg-emerald-100 px-1 text-sm font-bold text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
-            >
-              {toPersianDigits(current)}
-            </span>
+            {paginationPages(current, totalPages).map((page) =>
+              typeof page === "number" ? (
+                <GreenhouseButton
+                  key={page}
+                  aria-label={`صفحهٔ ${toPersianDigits(page)}`}
+                  aria-current={current === page ? "page" : undefined}
+                  onClick={() => handlePageChange(page)}
+                  variant={current === page ? "primary" : "ghost"}
+                  className="h-8 min-w-8 px-1.5 tabular-nums aria-[current=page]:shadow-sm"
+                >
+                  {toPersianDigits(page)}
+                </GreenhouseButton>
+              ) : (
+                <span key={page} aria-hidden="true" className="px-1">
+                  …
+                </span>
+              ),
+            )}
 
             <GreenhouseButton
               aria-label="صفحهٔ بعدی"
               disabled={current >= totalPages}
               onClick={() => handlePageChange(current + 1)}
-              variant="secondary"
-              icon={<LeftOutlined />}
+              variant="ghost"
+              className="h-8 min-w-8"
+              icon={<RightOutlined />}
             />
           </div>
+          {showQuickJumper && totalPages > 7 && (
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const field = form.elements.namedItem(
+                  "page",
+                ) as HTMLInputElement;
+                const value = toLatinDigits(field.value.trim());
+                const page = Number(value);
+                if (!/^\d+$/.test(value) || page < 1 || page > totalPages) {
+                  field.setCustomValidity(
+                    `شماره‌ای از ۱ تا ${toPersianDigits(totalPages)} وارد کنید.`,
+                  );
+                  field.reportValidity();
+                  return;
+                }
+                handlePageChange(page);
+                form.reset();
+              }}
+            >
+              <input
+                name="page"
+                aria-label="شمارهٔ صفحه"
+                dir="ltr"
+                inputMode="numeric"
+                placeholder="شمارهٔ صفحه"
+                onChange={(event) => event.currentTarget.setCustomValidity("")}
+                className="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 text-center text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+              />
+              <GreenhouseButton
+                type="submit"
+                variant="secondary"
+                className="h-8 px-2"
+              >
+                برو
+              </GreenhouseButton>
+            </form>
+          )}
         </div>
       </div>
     </nav>

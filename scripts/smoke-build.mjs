@@ -17,7 +17,7 @@ const server = spawn(
       PORT: String(port),
       HOSTNAME: "127.0.0.1",
       NEXT_TELEMETRY_DISABLED: "1",
-      // These checks are deliberately anonymous and never query/write a live database.
+      // Use a closed local port to exercise outages without a live database.
       DATABASE_URL:
         "sqlserver://127.0.0.1:1;database=smoke;user=smoke;password=unused;encrypt=false",
     },
@@ -48,6 +48,7 @@ try {
   const home = await fetch(origin);
   const html = await home.text();
   assert.match(html, /نام کاربری/);
+  assert.match(html, /app-theme/);
   const css = html.match(/href="([^"]+\.css(?:\?[^"]*)?)"/);
   assert.ok(css, "Login stylesheet is missing");
   assert.equal(
@@ -59,12 +60,24 @@ try {
   for (const route of [
     "/dashboard/people",
     "/dashboard/orders",
+    "/dashboard/seed-package",
     "/dashboard/suppliers",
   ]) {
     const result = await fetch(`${origin}${route}`, { redirect: "manual" });
     assert.equal(result.status, 307);
     assert.equal(result.headers.get("location"), "/");
   }
+  const unavailable = await fetch(`${origin}/dashboard/orders`, {
+    headers: { Cookie: "GHSession=csn_smoke.readonly" },
+  });
+  assert.equal(unavailable.status, 200);
+  const unavailablePage = await unavailable.text();
+  assert.match(unavailablePage, /ارتباط با پایگاه داده برقرار نشد/);
+  assert.match(unavailablePage, /تلاش دوباره/);
+  assert.doesNotMatch(
+    unavailablePage,
+    /prisma\.session\.findFirst|127\.0\.0\.1:1\b|ثبت سفارش جدید/,
+  );
   for (const route of [
     "/public/scan/orders/0",
     "/public/scan/seed-package/0",
@@ -72,7 +85,7 @@ try {
     assert.equal((await fetch(`${origin}${route}`)).status, 404);
   }
   console.log(
-    "Production smoke passed: login, CSS, logo, icon, protected routes and invalid public QR IDs; no live database.",
+    "Production smoke passed: login, theme bootstrap, protected routes, database-unavailable fallback and invalid public QR IDs; no live database.",
   );
 } finally {
   server.kill();

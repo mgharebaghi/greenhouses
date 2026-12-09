@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+  matchesProductionOrder,
+  productionOrderChoice,
+} from "../features/orders/domain/options";
+import {
+  matchesPersonOption,
+  personOptionLabel,
+} from "../features/people/domain/options";
 import { decimalToNumber, serializeData } from "../server/db/serialize";
 import {
   publicOrderUrl,
@@ -11,8 +19,48 @@ import {
   displayCell,
   filterAndSort,
   indexTableRows,
+  paginationPages,
   visiblePage,
 } from "../shared/table/data";
+
+test("production order options search codes, customer, dates, quantities and seed varieties", () => {
+  const choice = productionOrderChoice({
+    ID: 12,
+    OrderCode: "ORD-23",
+    OrderDate: "2026-12-01T00:00:00.000Z",
+    OrderCount: 1234,
+    customerName: "شرکت کیمیای سبز",
+    rootstockVariety: {
+      VarietyName: "نمونه",
+      plant: { CommonName: "خیار" },
+    },
+    scionVariety: null,
+  });
+  assert.equal(choice.label, "ORD-۲۳ · شرکت کیمیای سبز");
+  assert.equal(choice.rootstock, "خیار / نمونه");
+  for (const search of [
+    "ord-٢۳",
+    "كيمياي 1234",
+    "پایه خيار",
+    "۱۴۰۵/۰۹/۱۰",
+    "2026-12-01",
+  ]) {
+    assert.ok(matchesProductionOrder(search, choice.searchText), search);
+  }
+  assert.equal(matchesProductionOrder("پیوندک", choice.searchText), false);
+  assert.equal(
+    productionOrderChoice({
+      ID: 12,
+      OrderCode: null,
+      OrderDate: null,
+      OrderCount: 0,
+      customerName: null,
+      rootstockVariety: null,
+      scionVariety: null,
+    }).label,
+    "سفارش ۱۲",
+  );
+});
 
 test("table filtering, stable sorting, and paging do not mutate source rows", () => {
   const rows = [
@@ -37,6 +85,56 @@ test("table filtering, stable sorting, and paging do not mutate source rows", ()
   assert.equal(displayCell(0), 0);
   assert.equal(displayCell(false), "false");
   assert.equal(displayCell(null), "-");
+});
+
+test("table pagination shows short ranges and keeps the active and boundary pages accessible", () => {
+  assert.deepEqual(paginationPages(2, 3), [1, 2, 3]);
+  assert.deepEqual(paginationPages(1, 100), [1, 2, 3, 4, 5, "after", 100]);
+  assert.deepEqual(paginationPages(40, 100), [
+    1,
+    "before",
+    39,
+    40,
+    41,
+    "after",
+    100,
+  ]);
+  assert.deepEqual(paginationPages(100, 100), [
+    1,
+    "before",
+    96,
+    97,
+    98,
+    99,
+    100,
+  ]);
+});
+
+test("person choices show and find the right national identifier with mixed numeral and name input", () => {
+  const natural = {
+    id: 42,
+    label: "علی کریمی",
+    legal: false,
+    nationalCode: "0012345678",
+    personCode: "SITE-123",
+  };
+  const company = {
+    id: 43,
+    label: "شرکت نمونه",
+    legal: true,
+    nationalCode: "۰۰۲۳۴۵۶۷۸۹۱",
+  };
+  const personLabel = personOptionLabel(natural);
+  const companyLabel = personOptionLabel(company);
+  assert.equal(personLabel, "علی کریمی · کد ملی ۰۰۱۲۳۴۵۶۷۸");
+  assert.equal(companyLabel, "شرکت نمونه · شناسهٔ ملی ۰۰۲۳۴۵۶۷۸۹۱");
+  assert.equal(matchesPersonOption("علي ٠٠1٢", personLabel), true);
+  assert.equal(matchesPersonOption("00234567891", companyLabel), true);
+  assert.equal(matchesPersonOption("SITE-123", personLabel), false);
+  assert.equal(
+    personOptionLabel({ ...natural, nationalCode: null }),
+    "علی کریمی · بدون کد ملی",
+  );
 });
 
 test("table search finds related names, non-column values and Persian display equivalents", () => {

@@ -11,7 +11,7 @@ import {
   InputNumber,
   Select,
 } from "@/shared/components/FormControls";
-import QrImage from "@/shared/components/QrImage";
+import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { SeedTypePicker } from "@/shared/components/SeedType";
 
 import { seedPlantingInputSchema } from "../schema";
@@ -23,18 +23,19 @@ import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
-import { getGreenhouses } from "@/features/greenhouses/actions";
+import { getGreenhouseOptions } from "@/features/greenhouses/actions";
+import { getProductionOrderOptions } from "@/features/orders/actions";
+import ProductionOrderSelect from "@/features/orders/components/ProductionOrderSelect";
+import type { ProductionOrderOption } from "@/features/orders/types/options";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import type { PersonChoice } from "@/features/people/types/options";
 import {
   createSeedPlanting,
-  getOrdersForDropdown,
   getTechnicians,
   updateSeedPlanting,
 } from "@/features/seed-planting/actions";
-import type { SeedPlantingRecord } from "@/features/seed-planting/types/record";
 
 import { useEffect, useState } from "react";
-
-import QRCodeLib from "qrcode";
 
 // Types
 type SelectOption = {
@@ -42,9 +43,7 @@ type SelectOption = {
   value: string | number;
 };
 
-type OrderData = Awaited<ReturnType<typeof getOrdersForDropdown>>[number] & {
-  generatedQRCode?: string;
-};
+import type { SeedPlantingDetails } from "../types/details";
 
 export default function SeedPlantingFormModal({
   modalOpen,
@@ -54,7 +53,7 @@ export default function SeedPlantingFormModal({
 }: {
   modalOpen: boolean;
   setModalOpen: (open: boolean) => void;
-  record?: SeedPlantingRecord | null;
+  record?: SeedPlantingDetails | null;
   refreshData: RefreshFormList;
 }) {
   const savedForm = useSavedForm();
@@ -63,14 +62,15 @@ export default function SeedPlantingFormModal({
     status: "ok" | "error";
     message: string;
   } | null>(null);
-  const [orders, setOrders] = useState<OrderData[]>([]);
-  const [technicians, setTechnicians] = useState<SelectOption[]>([]);
+  const [orders, setOrders] = useState<ProductionOrderOption[]>([]);
+  const [technicians, setTechnicians] = useState<PersonChoice[]>([]);
   const [greenhouses, setGreenhouses] = useState<SelectOption[]>([]);
   const [form] = Form.useForm();
   const [mounted, setMounted] = useState(false);
 
   // State for the custom logic
-  const [selectedOrder, setSelectedOrder] = useState<OrderData | null>(null);
+  const orderId = Form.useWatch("OrderID", form);
+  const selectedOrder = orders.find((order) => order.ID === orderId);
   const [seedType, setSeedType] = useState<boolean | null>(null); // true = Scion, false = Rootstock
 
   const isEdit = !!record;
@@ -81,44 +81,28 @@ export default function SeedPlantingFormModal({
     let cancelOptions: (() => void) | undefined;
     const fetchInitialData = async (isCurrent: () => boolean) => {
       const [ordersData, techniciansData, greenhousesData] = await Promise.all([
-        getOrdersForDropdown(),
+        getProductionOrderOptions(),
         getTechnicians(),
-        getGreenhouses(),
+        getGreenhouseOptions(),
       ]);
 
-      const ordersWithQR = await Promise.all(
-        ordersData.map(async (o) => {
-          try {
-            const url = publicOrderUrl(o.ID);
-            const qrDataUrl = await QRCodeLib.toDataURL(url, {
-              margin: 1,
-              width: 64,
-            });
-            return { ...o, generatedQRCode: qrDataUrl };
-          } catch (e) {
-            console.error("QR Gen Error", e);
-            return o;
-          }
-        }),
-      );
-
       if (!isCurrent()) return;
-      setOrders(ordersWithQR);
-      setTechnicians(
-        techniciansData.map((t) => ({
-          label: `${t.FirstName} ${t.LastName}`,
-          value: t.ID,
-        })),
-      );
+      setOrders(ordersData);
+      setTechnicians(techniciansData);
       setGreenhouses(
         greenhousesData.map((g) => ({ label: g.GreenhouseName, value: g.ID })),
       );
 
-      if (record && record.OrderID) {
-        const ord = ordersWithQR.find((o) => o.ID === record.OrderID);
-        if (ord) {
-          setSelectedOrder(ord);
-        }
+      if (
+        record?.TechnicianID != null &&
+        !form.isFieldTouched("TechnicianPersonID")
+      ) {
+        form.setFieldValue(
+          "TechnicianPersonID",
+          techniciansData.find(
+            (person) => person.legacyId === record.TechnicianID,
+          )?.id,
+        );
       }
     };
 
@@ -130,27 +114,19 @@ export default function SeedPlantingFormModal({
         // Populate form
         form.setFieldsValue({
           ...record,
+          TechnicianPersonID: undefined,
           PlantingDate: record.PlantingDate ?? null,
           GerminationDate: record.GerminationDate ?? null,
         });
+        form.setFields([{ name: "TechnicianPersonID", touched: false }]);
         setSeedType(record.SeedType ?? null);
       } else {
         form.resetFields();
         setSeedType(null);
-        setSelectedOrder(null);
       }
     }
     return cancelOptions;
   }, [modalOpen, record, form]);
-
-  const handleOrderChange = (orderId: number) => {
-    const ord = orders.find((o) => o.ID === orderId);
-    if (ord) {
-      setSelectedOrder(ord);
-    } else {
-      setSelectedOrder(null);
-    }
-  };
 
   const handleSeedTypeChange = (type: boolean) => {
     setSeedType(type);
@@ -246,16 +222,8 @@ export default function SeedPlantingFormModal({
                 rules={[{ required: true, message: "انتخاب سفارش الزامی است" }]}
                 className="mb-0"
               >
-                <Select
-                  placeholder="جستجو و انتخاب سفارش"
-
-                  onChange={handleOrderChange}
-                  options={orders.map((o) => ({
-                    label: o.OrderCode,
-                    value: o.ID,
-                  }))}
-                  showSearch
-                  optionFilterProp="label"
+                <ProductionOrderSelect
+                  orders={orders}
                   allowClear
                   disabled={isEdit}
                 />
@@ -265,27 +233,24 @@ export default function SeedPlantingFormModal({
                 <SeedTypePicker
                   value={seedType}
                   onChange={handleSeedTypeChange}
-                  rootstock={
-                    selectedOrder
-                      .Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                      ?.Tbl_plantVariety
-                  }
-                  scion={
-                    selectedOrder
-                      .Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                      ?.Tbl_plantVariety
-                  }
+                  rootstock={selectedOrder.rootstockVariety}
+                  scion={selectedOrder.scionVariety}
                 />
               )}
             </div>
 
             {/* QR Code Column */}
-            {selectedOrder && selectedOrder.generatedQRCode && (
+            {selectedOrder && (
               <div className="flex flex-col items-center justify-start py-1 animate-in zoom-in-90 duration-300">
-                <div className="bg-white p-2 rounded-xl border-2 border-slate-200 shadow-sm">
-                  <QrImage
-                    src={selectedOrder.generatedQRCode}
-                    alt="Order QR Code"
+                <div
+                  role="img"
+                  aria-label="کد QR سفارش"
+                  className="bg-white p-2 rounded-xl border-2 border-slate-200 shadow-sm"
+                >
+                  <QRCodeCanvas
+                    value={publicOrderUrl(selectedOrder.ID)}
+                    size={128}
+                    margin={1}
                     className="w-28 h-28 md:w-32 md:h-32 object-contain"
                     style={{ imageRendering: "pixelated" }}
                   />
@@ -336,13 +301,17 @@ export default function SeedPlantingFormModal({
 
           <FormItem
             label="تکنسین مسئول"
-            name="TechnicianID"
+            name="TechnicianPersonID"
+            getValueFromEvent={(value: number | undefined) => value ?? null}
             rules={[{ required: true }]}
           >
-            <Select
-              options={technicians}
-
-              placeholder="انتخاب تکنسین"
+            <PersonSelect
+              people={technicians}
+              placeholder={
+                [record?.technician?.FirstName, record?.technician?.LastName]
+                  .filter(Boolean)
+                  .join(" ") || "انتخاب تکنسین"
+              }
             />
           </FormItem>
 

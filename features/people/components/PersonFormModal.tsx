@@ -29,8 +29,8 @@ import {
   LEGAL_PERSON_POST_ID,
   naturalPersonFields,
   type PersonInput,
-  type PeopleReadDTO,
 } from "../schema";
+import type { PeopleReadDTO } from "../types";
 
 type PersonFormModalProps = {
   isOpen: boolean;

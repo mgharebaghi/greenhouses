@@ -13,7 +13,9 @@ import {
 } from "@/shared/components/FormControls";
 
 import SeedPackageSelect from "@/features/seed-packages/components/SeedPackageSelect";
-import type { SeedPackageDetails } from "@/features/seed-packages/types/details";
+import type { SeedPackageOption } from "@/features/seed-packages/types/details";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import type { PersonChoice } from "@/features/people/types/options";
 import type { WarehouseRecord } from "@/features/warehouses/types/record";
 
 import type { z } from "zod";
@@ -36,8 +38,9 @@ interface SeedWarehousingFormModalProps {
   open: boolean;
   onCancel: () => void;
   data?: WarehouseTransactionDetails | null;
-  seedPackages: SeedPackageDetails[];
-  warehouses: WarehouseRecord[];
+  seedPackages: SeedPackageOption[];
+  warehouses: Pick<WarehouseRecord, "ID" | "WarehouseName">[];
+  recorders: PersonChoice[];
   refreshData: RefreshFormList;
 }
 
@@ -47,6 +50,7 @@ export default function SeedWarehousingFormModal({
   data,
   seedPackages,
   warehouses,
+  recorders,
   refreshData,
 }: SeedWarehousingFormModalProps) {
   const [form] = Form.useForm();
@@ -58,7 +62,7 @@ export default function SeedWarehousingFormModal({
   } | null>(null);
 
   const isEdit = !!data;
-  const savedPackage = data?.Tbl_SeedPackage;
+  const savedPackage = data?.seedPackage;
   const packageChoices =
     savedPackage && !seedPackages.some((pkg) => pkg.ID === savedPackage.ID)
       ? [...seedPackages, savedPackage]
@@ -67,16 +71,20 @@ export default function SeedWarehousingFormModal({
   useEffect(() => {
     if (open) {
       if (data) {
+        const matches = recorders.filter(
+          (person) => person.label === data.RecordedBy?.trim(),
+        );
         form.setFieldsValue({
           ...data,
           TransactionDate: data.TransactionDate ?? null,
+          RecordedByPersonID: matches.length === 1 ? matches[0].id : undefined,
         });
       } else {
         form.resetFields();
       }
       setMessage(null);
     }
-  }, [open, data, form]);
+  }, [open, data, form, recorders]);
 
   const handleFinish = async (
     values: z.input<typeof seedWarehousingInputSchema>,
@@ -248,7 +256,8 @@ export default function SeedWarehousingFormModal({
           </FormItem>
 
           <FormItem
-            name="RecordedBy"
+            name="RecordedByPersonID"
+            getValueFromEvent={(value: number | undefined) => value ?? null}
             label={
               <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                 ثبت کننده
@@ -256,7 +265,11 @@ export default function SeedWarehousingFormModal({
             }
             className="mb-0"
           >
-            <Input placeholder="نام شخص ثبت کننده" />
+            <PersonSelect
+              allowClear
+              people={recorders.filter((person) => person.label.length <= 150)}
+              placeholder={data?.RecordedBy || "انتخاب ثبت‌کننده"}
+            />
           </FormItem>
         </FormGrid>
       </Form>

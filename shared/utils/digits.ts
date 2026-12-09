@@ -14,10 +14,24 @@ export function toPersianDigits(value: string | number | bigint) {
   );
 }
 
+// The same grouping separator must precede each complete group of three digits.
+const numericInput =
+  /^-?(?:(?:\d+|\d{1,3}([,٬ ])\d{3}(?:\1\d{3})*)(?:\.\d*)?|\.\d+)(?:e([+-]?\d+))?$/i;
+
 export function normalizeNumericInput(value = "", decimalSeparator = "٫") {
-  return toLatinDigits(value)
-    .replace(decimalSeparator, ".")
-    .replace(/[٫。]/g, ".")
-    .replace(/−/g, "-")
-    .replace(/[,٬\s\u061c\u200e\u200f]/g, "");
+  const text = toLatinDigits(value)
+    .replace(/[\u061c\u200e\u200f]/g, "")
+    .trim()
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/−/g, "-");
+  if (!text) return "";
+
+  const withDecimalPoint = (
+    decimalSeparator ? text.replaceAll(decimalSeparator, ".") : text
+  ).replace(/[٫。]/g, ".");
+  const match = numericInput.exec(withDecimalPoint);
+  if (!match || Math.abs(Number(match[2] ?? 0)) > 324) return null;
+
+  const normalized = withDecimalPoint.replace(/[,٬ ]/g, "");
+  return Number.isFinite(Number(normalized)) ? normalized : null;
 }

@@ -6,29 +6,29 @@ import type { SupplierRecord } from "@/features/suppliers/types/record";
 import type { OrderRecord } from "./record";
 
 export type OrderPackageDetails = SeedPackageRecord & {
-  Tbl_plantVariety:
+  variety:
     | (PlantVarietyRecord & {
-        Tbl_Plants: Pick<PlantRecord, "CommonName"> | null;
+        plant: Pick<PlantRecord, "CommonName"> | null;
       })
     | null;
-  Tbl_suppliers: Pick<
+  supplier: Pick<
     SupplierRecord,
     "CompanyName" | "FirstName" | "LastName" | "Legal"
   > | null;
 };
 export type OrderDetails = OrderRecord & {
-  Tbl_People_Tbl_Orders_CustomerIDToTbl_People: Pick<
+  customer: Pick<
     PersonRecord,
     "FirstName" | "LastName" | "NationalCode"
   > | null;
-  Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: Pick<
+  projectManager: Pick<
     PersonRecord,
     "FirstName" | "LastName" | "NationalCode"
   > | null;
-  Tbl_suppliers: Pick<
+  supplier: Pick<
     SupplierRecord,
     "CompanyName" | "FirstName" | "LastName" | "Legal" | "LicenseNumber"
   > | null;
-  Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: OrderPackageDetails | null;
-  Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: OrderPackageDetails | null;
+  rootstockPackage: OrderPackageDetails | null;
+  scionPackage: OrderPackageDetails | null;
 };

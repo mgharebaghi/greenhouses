@@ -10,13 +10,12 @@ import {
   FormItem,
   Input,
   InputNumber,
-  Select,
 } from "@/shared/components/FormControls";
 
 import SeedPackageSelect from "@/features/seed-packages/components/SeedPackageSelect";
-import type { SeedPackageDetails } from "@/features/seed-packages/types/details";
+import type { SeedPackageOption } from "@/features/seed-packages/types/details";
 import type { z } from "zod";
-import { orderInputSchema } from "../schema";
+import { orderUpdateSchema } from "../schema";
 import type { OrderDetails } from "../types/details";
 
 import Modal from "@/shared/components/FormModal";
@@ -25,9 +24,12 @@ import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
 import { createOrder, updateOrder } from "@/features/orders/actions";
-import { getLegacyPersonOptions } from "@/features/people/actions";
-import { getAllSeedPackages } from "@/features/seed-packages/actions";
-import { getSuppliers } from "@/features/suppliers/actions";
+import { getOrderPersonOptions } from "@/features/people/actions";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import { nationalIdentifierLabel } from "@/features/people/domain/options";
+import type { PersonChoice } from "@/features/people/types/options";
+import { getSeedPackageOptions } from "@/features/seed-packages/actions";
+import { getSupplierOptions } from "@/features/suppliers/actions";
 import { supplierName } from "@/features/suppliers/domain/name";
 
 import { CheckCircleOutlined } from "@ant-design/icons";
@@ -35,11 +37,11 @@ import { CheckCircleOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
 
 function seedProducer(
-  pkg: Pick<SeedPackageDetails, "ProducerCompany" | "Tbl_suppliers">,
+  pkg: Pick<SeedPackageOption, "ProducerCompany" | "supplier">,
 ) {
   return (
     pkg.ProducerCompany?.trim() ||
-    (pkg.Tbl_suppliers ? supplierName(pkg.Tbl_suppliers) : "—")
+    (pkg.supplier ? supplierName(pkg.supplier) : "—")
   );
 }
 
@@ -64,13 +66,15 @@ export default function OrdersFormModal({
     message: string;
   } | null>(null);
 
-  const [people, setPeople] = useState<
-    { value: number; label: string; nationalCode?: string | null }[]
-  >([]);
+  const [customers, setCustomers] = useState<PersonChoice[]>([]);
+  const [managers, setManagers] = useState<PersonChoice[]>([]);
   const [suppliers, setSuppliers] = useState<
-    { value: number; label: string; licenseNumber?: string | null }[]
+    Awaited<ReturnType<typeof getSupplierOptions>>
   >([]);
-  const [seedPackages, setSeedPackages] = useState<SeedPackageDetails[]>([]);
+  const customerId = Form.useWatch("CustomerPersonID", form);
+  const customerKind =
+    customers.find((customer) => customer.id === customerId)?.legal ?? null;
+  const [seedPackages, setSeedPackages] = useState<SeedPackageOption[]>([]);
 
   // Derived states for auto-fill logic
   const [rootstockDetails, setRootstockDetails] = useState<{
@@ -92,6 +96,45 @@ export default function OrdersFormModal({
   const [selectedSupplier, setSelectedSupplier] = useState<string | null>(null);
 
   useEffect(() => {
+    const fetchOptions = async (isCurrent: () => boolean) => {
+      const [people, suppliersData, seedsData] = await Promise.all([
+        getOrderPersonOptions(),
+        getSupplierOptions(),
+        getSeedPackageOptions(),
+      ]);
+
+      if (!isCurrent()) return;
+      setCustomers(people.customers);
+      setManagers(people.managers);
+      if (
+        data?.CustomerID != null &&
+        !form.isFieldTouched("CustomerPersonID")
+      ) {
+        form.setFieldValue(
+          "CustomerPersonID",
+          people.customers.find((person) => person.legacyId === data.CustomerID)
+            ?.id,
+        );
+      }
+      if (
+        data?.ProjectManager != null &&
+        !form.isFieldTouched("ManagerPersonID")
+      ) {
+        form.setFieldValue(
+          "ManagerPersonID",
+          people.managers.find(
+            (person) => person.legacyId === data.ProjectManager,
+          )?.id,
+        );
+      }
+
+      setSuppliers(suppliersData);
+
+      if (seedsData) {
+        setSeedPackages(seedsData);
+      }
+    };
+
     let cancelOptions: (() => void) | undefined;
     if (open) {
       cancelOptions = loadFormOptions(fetchOptions, setMessage);
@@ -100,49 +143,48 @@ export default function OrdersFormModal({
         // Populate form
         form.setFieldsValue({
           OrderCode: data.OrderCode,
-          CustomerID: data.CustomerID,
-          ProjectManager: data.ProjectManager,
+          CustomerPersonID: undefined,
+          ManagerPersonID: undefined,
           SupplierID: data.SupplierID,
           OrderCount: data.OrderCount,
           OrderDate: data.OrderDate ?? null,
           RootstockID: data.RootstockID,
           ScionID: data.ScionID,
         });
+        form.setFields([
+          { name: "CustomerPersonID", touched: false },
+          { name: "ManagerPersonID", touched: false },
+        ]);
 
         // Set initial extra info for edit mode
         // Note: We need the lists to be loaded to find the matching codes.
         // Since fetchOptions is async, we doing it here might be too early if relying on 'people' state.
         // However, we can use the 'data' prop if it has relations populated.
 
-        if (data.Tbl_People_Tbl_Orders_CustomerIDToTbl_People) {
-          setSelectedCustomer(
-            data.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.NationalCode,
-          );
+        if (data.customer) {
+          setSelectedCustomer(data.customer.NationalCode);
         }
-        if (data.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People) {
-          setSelectedManager(
-            data.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.NationalCode,
-          );
+        if (data.projectManager) {
+          setSelectedManager(data.projectManager.NationalCode);
         }
-        if (data.Tbl_suppliers) {
-          setSelectedSupplier(data.Tbl_suppliers.LicenseNumber);
+        if (data.supplier) {
+          setSelectedSupplier(data.supplier.LicenseNumber);
         }
 
         // Trigger auto-fill logic manually for edit mode
-        if (data.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage) {
-          const pkg =
-            data.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage;
+        if (data.rootstockPackage) {
+          const pkg = data.rootstockPackage;
           setRootstockDetails({
-            plantTitle: pkg.Tbl_plantVariety?.Tbl_Plants?.CommonName || "—",
-            variety: pkg.Tbl_plantVariety?.VarietyName || "—",
+            plantTitle: pkg.variety?.plant?.CommonName || "—",
+            variety: pkg.variety?.VarietyName || "—",
             producer: seedProducer(pkg),
           });
         }
-        if (data.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage) {
-          const pkg = data.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage;
+        if (data.scionPackage) {
+          const pkg = data.scionPackage;
           setScionDetails({
-            plantTitle: pkg.Tbl_plantVariety?.Tbl_Plants?.CommonName || "—",
-            variety: pkg.Tbl_plantVariety?.VarietyName || "—",
+            plantTitle: pkg.variety?.plant?.CommonName || "—",
+            variety: pkg.variety?.VarietyName || "—",
             producer: seedProducer(pkg),
           });
         }
@@ -158,39 +200,10 @@ export default function OrdersFormModal({
     return cancelOptions;
   }, [open, data, isEditMode, form]);
 
-  const fetchOptions = async (isCurrent: () => boolean) => {
-    const [owners, suppliersData, seedsData] = await Promise.all([
-      getLegacyPersonOptions(),
-      getSuppliers(),
-      getAllSeedPackages(),
-    ]);
-
-    if (!isCurrent()) return;
-    setPeople(
-      owners.map((p) => ({
-        value: p.ID,
-        label: `${p.FirstName} ${p.LastName}`,
-        nationalCode: p.NationalCode,
-      })),
-    );
-
-    if (suppliersData) {
-      setSuppliers(
-        suppliersData.map((s) => ({
-          value: s.ID,
-          label: supplierName(s),
-          licenseNumber: s.LicenseNumber,
-        })),
-      );
-    }
-
-    if (seedsData) {
-      setSeedPackages(seedsData);
-    }
-  };
-
   const handlePersonChange = (value: number, type: "customer" | "manager") => {
-    const person = people.find((p) => p.value === value);
+    const person = (type === "customer" ? customers : managers).find(
+      (p) => p.id === value,
+    );
     if (type === "customer") {
       setSelectedCustomer(person?.nationalCode || null);
     } else {
@@ -199,7 +212,7 @@ export default function OrdersFormModal({
   };
 
   const handleSupplierChange = (value: number) => {
-    const supplier = suppliers.find((s) => s.value === value);
+    const supplier = suppliers.find((s) => s.id === value);
     setSelectedSupplier(supplier?.licenseNumber || null);
   };
 
@@ -207,8 +220,8 @@ export default function OrdersFormModal({
     const pkg = availableSeedPackages.get(value);
     if (pkg) {
       setRootstockDetails({
-        plantTitle: pkg.Tbl_plantVariety?.Tbl_Plants?.CommonName || "—",
-        variety: pkg.Tbl_plantVariety?.VarietyName || "—",
+        plantTitle: pkg.variety?.plant?.CommonName || "—",
+        variety: pkg.variety?.VarietyName || "—",
         producer: seedProducer(pkg),
       });
     } else {
@@ -220,8 +233,8 @@ export default function OrdersFormModal({
     const pkg = availableSeedPackages.get(value);
     if (pkg) {
       setScionDetails({
-        plantTitle: pkg.Tbl_plantVariety?.Tbl_Plants?.CommonName || "—",
-        variety: pkg.Tbl_plantVariety?.VarietyName || "—",
+        plantTitle: pkg.variety?.plant?.CommonName || "—",
+        variety: pkg.variety?.VarietyName || "—",
         producer: seedProducer(pkg),
       });
     } else {
@@ -229,7 +242,7 @@ export default function OrdersFormModal({
     }
   };
 
-  const handleFinish = async (values: z.input<typeof orderInputSchema>) => {
+  const handleFinish = async (values: z.input<typeof orderUpdateSchema>) => {
     if (internalLoading || savedForm.saved) return;
     await submitForm(
       async () => {
@@ -270,10 +283,7 @@ export default function OrdersFormModal({
   const availableSeedPackages = new Map(
     seedPackages.map((pkg) => [pkg.ID, pkg]),
   );
-  for (const pkg of [
-    data?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage,
-    data?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage,
-  ]) {
+  for (const pkg of [data?.rootstockPackage, data?.scionPackage]) {
     if (pkg && !availableSeedPackages.has(pkg.ID))
       availableSeedPackages.set(pkg.ID, pkg);
   }
@@ -345,7 +355,16 @@ export default function OrdersFormModal({
         form={form}
         layout="vertical"
         onFinish={handleFinish}
-        requiredMark={false}
+        requiredMark={(label, { required }) => (
+          <span className="inline-flex items-baseline gap-1">
+            {label}
+            {required && (
+              <span aria-hidden="true" className="text-rose-500">
+                *
+              </span>
+            )}
+          </span>
+        )}
         actions={
           <FormActions
             message={message}
@@ -384,35 +403,51 @@ export default function OrdersFormModal({
         <FormGrid title="اشخاص و تأمین‌کننده" columns={3}>
           <div className="flex flex-col">
             <FormItem
-              name="CustomerID"
+              name="CustomerPersonID"
               label={<span className="font-semibold">نام مشتری</span>}
-              rules={[{ required: true }]}
+              required
+              rules={[{ required: data?.CustomerID == null }]}
               className="mb-0"
             >
-              <Select
-                options={people}
+              <PersonSelect
+                people={customers}
                 onChange={(val) => handlePersonChange(val, "customer")}
-                placeholder="انتخاب کنید"
-                showSearch
-                optionFilterProp="label"
+                placeholder={
+                  data?.customer
+                    ? [data.customer.FirstName, data.customer.LastName]
+                        .filter(Boolean)
+                        .join(" ")
+                    : "انتخاب کنید"
+                }
               />
             </FormItem>
-            {renderInfoCard("کد ملی مشتری", selectedCustomer)}
+            {renderInfoCard(
+              `${nationalIdentifierLabel(customerKind)} مشتری`,
+              selectedCustomer,
+            )}
           </div>
 
           <div className="flex flex-col">
             <FormItem
-              name="ProjectManager"
+              name="ManagerPersonID"
               label={<span className="font-semibold">مدیر پروژه</span>}
-              rules={[{ required: true }]}
+              required
+              rules={[{ required: data?.ProjectManager == null }]}
               className="mb-0"
             >
-              <Select
-                options={people}
+              <PersonSelect
+                people={managers}
                 onChange={(val) => handlePersonChange(val, "manager")}
-                placeholder="انتخاب کنید"
-                showSearch
-                optionFilterProp="label"
+                placeholder={
+                  data?.projectManager
+                    ? [
+                        data.projectManager.FirstName,
+                        data.projectManager.LastName,
+                      ]
+                        .filter(Boolean)
+                        .join(" ")
+                    : "انتخاب کنید"
+                }
               />
             </FormItem>
             {renderInfoCard("کد ملی مدیر", selectedManager)}
@@ -425,12 +460,10 @@ export default function OrdersFormModal({
               rules={[{ required: true }]}
               className="mb-0"
             >
-              <Select
-                options={suppliers}
+              <PersonSelect
+                people={suppliers}
                 onChange={handleSupplierChange}
                 placeholder="انتخاب کنید"
-                showSearch
-                optionFilterProp="label"
               />
             </FormItem>
             {renderInfoCard("شناسه", selectedSupplier)}

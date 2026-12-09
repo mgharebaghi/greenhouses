@@ -1,8 +1,6 @@
-import type { getPlantVarieties } from "@/features/plant-varieties/actions";
+import type { PlantVarietyDTO } from "../types";
 
-export type PlantVarietyRawArray = Awaited<
-  ReturnType<typeof getPlantVarieties>
->;
+export type PlantVarietyRawArray = PlantVarietyDTO[];
 export type PlantVarietyFlattened = {
   VarietyName: string | null;
   CommonName: string;
@@ -26,9 +24,9 @@ export async function plantVarietiesCSVData(
   const data = source ?? [];
   return data.map((item) => ({
     VarietyName: item.VarietyName,
-    CommonName: item.Tbl_Plants?.CommonName ?? "",
-    ScientificName: item.Tbl_Plants?.ScientificName ?? "",
-    PlantFamily: item.Tbl_Plants?.PlantFamily ?? "",
+    CommonName: item.plant?.CommonName ?? "",
+    ScientificName: item.plant?.ScientificName ?? "",
+    PlantFamily: item.plant?.PlantFamily ?? "",
     DaysToGermination: item.DaysToGermination,
     DaysToSprout: item.DaysToSprout,
     DaysToSeedling: item.DaysToSeedling,

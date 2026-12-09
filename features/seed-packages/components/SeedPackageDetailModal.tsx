@@ -49,20 +49,20 @@ export default function SeedPackageDetailModal({
           items={[
             {
               label: "تامین کننده",
-              value: data.Tbl_suppliers
-                ? data.Tbl_suppliers.Legal
-                  ? data.Tbl_suppliers.CompanyName
-                  : `${data.Tbl_suppliers.FirstName} ${data.Tbl_suppliers.LastName}`
+              value: data.supplier
+                ? data.supplier.Legal
+                  ? data.supplier.CompanyName
+                  : `${data.supplier.FirstName} ${data.supplier.LastName}`
                 : "—",
             },
             { label: "شرکت تولیدی", value: data.ProducerCompany },
             {
               label: "واریته",
-              value: data.Tbl_plantVariety?.VarietyName || "—",
+              value: data.variety?.VarietyName || "—",
             },
             {
               label: "نوع گیاه",
-              value: data.Tbl_plantVariety?.Tbl_Plants?.CommonName,
+              value: data.variety?.plant?.CommonName,
             },
             { label: "نوع بسته", value: data.PackageType },
           ]}

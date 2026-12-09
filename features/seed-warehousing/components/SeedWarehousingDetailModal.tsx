@@ -65,15 +65,15 @@ export default function SeedWarehousingDetailModal({
           items={[
             {
               label: "نام انبار",
-              value: data.Tbl_Warehouses?.WarehouseName || "—",
+              value: data.warehouse?.WarehouseName || "—",
             },
             {
               label: "محل انبار",
-              value: data.Tbl_Warehouses?.WarehouseLocation || "—",
+              value: data.warehouse?.WarehouseLocation || "—",
             },
             {
               label: "مدیر انبار",
-              value: data.Tbl_Warehouses?.WarehouseManagerName || "—",
+              value: data.warehouse?.WarehouseManagerName || "—",
             },
           ]}
         />
@@ -85,15 +85,15 @@ export default function SeedWarehousingDetailModal({
           items={[
             {
               label: "شماره سریال",
-              value: data.Tbl_SeedPackage?.SerialNumber || "—",
+              value: data.seedPackage?.SerialNumber || "—",
             },
             {
               label: "نوع بسته",
-              value: data.Tbl_SeedPackage?.PackageType || "—",
+              value: data.seedPackage?.PackageType || "—",
             },
             {
               label: "وزن (گرم)",
-              value: data.Tbl_SeedPackage?.WeightGram || "—",
+              value: data.seedPackage?.WeightGram || "—",
             },
           ]}
         />

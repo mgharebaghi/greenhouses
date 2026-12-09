@@ -1,7 +1,5 @@
-import type { getPeople } from "@/features/people/actions";
-import { PeopleReadDTO } from "../schema";
+import type { PeopleReadDTO } from "../types";
 
-export type PeopleRawArray = Awaited<ReturnType<typeof getPeople>>;
 export type PersonCsvRow = {
   FirstName: string | null;
   LastName: string | null;

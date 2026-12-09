@@ -1,12 +1,19 @@
 "use server";
 import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
-import { parseInput, recordIdSchema } from "@/shared/validation/input";
+import {
+  InputValidationError,
+  parseInput,
+  recordIdSchema,
+} from "@/shared/validation/input";
 
-import { prisma } from "@/server/db/prisma";
+import { serializableTransaction } from "@/server/db/transaction";
+import { assertUnchangedOrder } from "@/features/orders/server/production-order";
 import { revalidatePath } from "next/cache";
-import { createGraftingOperationSchema } from "../schema";
+import { updateGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { resolveTechnicianId } from "./technicians";
+import { resolveWorkerIds } from "./workers";
 
 export async function updateGraftingOperation(
   id: number,
@@ -15,18 +22,29 @@ export async function updateGraftingOperation(
   try {
     await requireSession();
     parseInput(recordIdSchema, id);
-    const validated = parseInput(createGraftingOperationSchema, input);
+    const validated = parseInput(updateGraftingOperationSchema, input);
 
-    // Prepare worker data
-    const workerIds = validated.Workers?.map((w) => w.PersonID) || [];
+    await serializableTransaction(async (tx) => {
+      const current = await tx.tbl_GraftingOperation.findUniqueOrThrow({
+        where: { ID: id },
+        select: { OrderID: true, GraftingTechnicianID: true },
+      });
+      assertUnchangedOrder(current.OrderID, validated.OrderID);
 
-    // Transaction to ensure data consistency
-    await prisma.$transaction(async (tx) => {
+      const personId = validated.TechnicianPersonID;
+      if (personId === undefined && current.GraftingTechnicianID == null) {
+        throw new InputValidationError({
+          TechnicianPersonID: ["یک تکنسین با سمت «پیوند زن» انتخاب کنید."],
+        });
+      }
+      const technicianId =
+        personId === undefined
+          ? undefined
+          : await resolveTechnicianId(tx, personId);
       // 1. Update the main operation record
       await tx.tbl_GraftingOperation.update({
         where: { ID: id },
         data: {
-          OrderID: validated.OrderID,
           ColdRoomExitDate: validated.ColdRoomExitDate,
           GraftingDate: validated.GraftingDate,
           TrayNumber: validated.TrayNumber,
@@ -37,7 +55,7 @@ export async function updateGraftingOperation(
           PlantingBedRatio: validated.PlantingBedRatio,
           GraftingClamp: validated.GraftingClamp,
           GraftingStick: validated.GraftingStick,
-          GraftingTechnicianID: validated.GraftingTechnicianID,
+          GraftingTechnicianID: technicianId,
         },
       });
 
@@ -51,6 +69,12 @@ export async function updateGraftingOperation(
       const existingPersonIds = existingWorkers
         .map((w) => w.GraftWorkerID)
         .filter((id): id is number => id !== null);
+
+      const workerIds = await resolveWorkerIds(
+        tx,
+        validated.Workers,
+        existingPersonIds,
+      );
 
       // Determine adds and removes
       // Add: In new list but not in existing db list

@@ -65,8 +65,7 @@ export default function PlantVarietiesTable({
       key: "CommonName",
       width: 140,
       align: "center" as const,
-      render: (_: unknown, record: PlantVarietyDTO) =>
-        record.Tbl_Plants?.CommonName,
+      render: (_: unknown, record: PlantVarietyDTO) => record.plant?.CommonName,
     },
     {
       title: "جوانه زنی",

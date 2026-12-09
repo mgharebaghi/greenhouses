@@ -1,12 +1,6 @@
 import type { ActionResult } from "@/shared/contracts/action-result";
 import type { SeedVariety } from "@/shared/contracts/seed-variety";
 
-export type CycleOrderOption = {
-  value: number;
-  label: string | null;
-  rootstockVariety?: SeedVariety | null;
-  scionVariety?: SeedVariety | null;
-};
 export type CycleGreenhouseOption = { value: number; label: string | null };
 export interface StartSeedlingCycle {
   ID: number;
@@ -21,16 +15,16 @@ export interface StartSeedlingCycle {
   GreenhouseExitDate?: string | Date | null;
   NumberOfLostSeedlingFromGreenhouse?: number | null;
   // Relations
-  Tbl_Orders?: {
+  order?: {
     OrderCode?: string | null;
-    Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage?: {
-      Tbl_plantVariety?: SeedVariety | null;
+    rootstockPackage?: {
+      variety?: SeedVariety | null;
     } | null;
-    Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage?: {
-      Tbl_plantVariety?: SeedVariety | null;
+    scionPackage?: {
+      variety?: SeedVariety | null;
     } | null;
   } | null;
-  Tbl_Greenhouses?: {
+  greenhouse?: {
     GreenhouseName?: string | null;
   } | null;
 }

@@ -1,7 +1,6 @@
-import type { getPlants } from "@/features/plants/actions";
 import type { PlantRecord } from "@/features/plants/types/record";
 
-export type PlantRawArray = Awaited<ReturnType<typeof getPlants>>;
+export type PlantRawArray = PlantRecord[];
 export type PlantFlattened = PlantRecord;
 
 export async function plantsCSVData(

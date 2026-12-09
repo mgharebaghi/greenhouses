@@ -228,8 +228,8 @@ export default function OrderCertificate({
               مشتری
             </div>
             <div style={{ fontSize: "13px", fontWeight: 700 }}>
-              {fullData?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People
-                ? `${fullData.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.FirstName} ${fullData.Tbl_People_Tbl_Orders_CustomerIDToTbl_People.LastName}`
+              {fullData?.customer
+                ? `${fullData.customer.FirstName} ${fullData.customer.LastName}`
                 : "—"}
             </div>
           </div>
@@ -249,8 +249,8 @@ export default function OrderCertificate({
               مدیر پروژه
             </div>
             <div style={{ fontSize: "13px", fontWeight: 700 }}>
-              {fullData?.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People
-                ? `${fullData.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.FirstName} ${fullData.Tbl_People_Tbl_Orders_ProjectManagerToTbl_People.LastName}`
+              {fullData?.projectManager
+                ? `${fullData.projectManager.FirstName} ${fullData.projectManager.LastName}`
                 : "—"}
             </div>
           </div>
@@ -307,13 +307,8 @@ export default function OrderCertificate({
                 گیاه / واریته
               </div>
               <div style={{ fontSize: "13px", fontWeight: 700 }}>
-                {fullData
-                  ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                  ?.Tbl_plantVariety?.Tbl_Plants?.CommonName || ""}{" "}
-                -{" "}
-                {fullData
-                  ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                  ?.Tbl_plantVariety?.VarietyName || "—"}
+                {fullData?.rootstockPackage?.variety?.plant?.CommonName || ""} -{" "}
+                {fullData?.rootstockPackage?.variety?.VarietyName || "—"}
               </div>
             </div>
             <div>
@@ -327,13 +322,9 @@ export default function OrderCertificate({
                 تامین‌کننده
               </div>
               <div style={{ fontSize: "13px", fontWeight: 700 }}>
-                {fullData
-                  ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                  ?.Tbl_suppliers
-                  ? fullData
-                      .Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                      .Tbl_suppliers.CompanyName ||
-                    `${fullData.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage.Tbl_suppliers.FirstName} ${fullData.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage.Tbl_suppliers.LastName}`
+                {fullData?.rootstockPackage?.supplier
+                  ? fullData.rootstockPackage.supplier.CompanyName ||
+                    `${fullData.rootstockPackage.supplier.FirstName} ${fullData.rootstockPackage.supplier.LastName}`
                   : "—"}
               </div>
             </div>
@@ -348,9 +339,7 @@ export default function OrderCertificate({
                 کد بسته
               </div>
               <div style={{ fontSize: "13px", fontFamily: "monospace" }}>
-                {fullData
-                  ?.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage
-                  ?.SerialNumber || "—"}
+                {fullData?.rootstockPackage?.SerialNumber || "—"}
               </div>
             </div>
           </div>
@@ -406,11 +395,8 @@ export default function OrderCertificate({
                 گیاه / واریته
               </div>
               <div style={{ fontSize: "13px", fontWeight: 700 }}>
-                {fullData?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                  ?.Tbl_plantVariety?.Tbl_Plants?.CommonName || ""}{" "}
-                -{" "}
-                {fullData?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                  ?.Tbl_plantVariety?.VarietyName || "—"}
+                {fullData?.scionPackage?.variety?.plant?.CommonName || ""} -{" "}
+                {fullData?.scionPackage?.variety?.VarietyName || "—"}
               </div>
             </div>
             <div>
@@ -424,11 +410,9 @@ export default function OrderCertificate({
                 تامین‌کننده
               </div>
               <div style={{ fontSize: "13px", fontWeight: 700 }}>
-                {fullData?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                  ?.Tbl_suppliers
-                  ? fullData.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                      .Tbl_suppliers.CompanyName ||
-                    `${fullData.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage.Tbl_suppliers.FirstName} ${fullData.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage.Tbl_suppliers.LastName}`
+                {fullData?.scionPackage?.supplier
+                  ? fullData.scionPackage.supplier.CompanyName ||
+                    `${fullData.scionPackage.supplier.FirstName} ${fullData.scionPackage.supplier.LastName}`
                   : "—"}
               </div>
             </div>
@@ -443,8 +427,7 @@ export default function OrderCertificate({
                 کد بسته
               </div>
               <div style={{ fontSize: "13px", fontFamily: "monospace" }}>
-                {fullData?.Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage
-                  ?.SerialNumber || "—"}
+                {fullData?.scionPackage?.SerialNumber || "—"}
               </div>
             </div>
           </div>

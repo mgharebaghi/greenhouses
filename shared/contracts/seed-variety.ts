@@ -1,4 +1,4 @@
 export type SeedVariety = {
   VarietyName?: string | null;
-  Tbl_Plants?: { CommonName?: string | null } | null;
+  plant?: { CommonName?: string | null } | null;
 };

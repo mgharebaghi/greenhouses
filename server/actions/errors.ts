@@ -4,10 +4,14 @@ import { InputValidationError } from "@/shared/validation/input";
 import { unstable_rethrow } from "next/navigation";
 import "server-only";
 import { FeatureUnavailableError } from "./feature-unavailable";
+import {
+  databaseUnavailableMessage,
+  isDatabaseUnavailable,
+} from "../db/availability";
 
 class DataReadError extends Error {
-  constructor() {
-    super("دریافت اطلاعات انجام نشد. لطفاً دوباره تلاش کنید.");
+  constructor(message = "دریافت اطلاعات انجام نشد. لطفاً دوباره تلاش کنید.") {
+    super(message);
   }
 }
 
@@ -19,6 +23,8 @@ export function readError(error: unknown) {
     error instanceof DataReadError
   )
     return error;
+  if (isDatabaseUnavailable(error))
+    return new DataReadError(databaseUnavailableMessage);
   console.error("Data query failed", error);
   return new DataReadError();
 }
@@ -27,6 +33,8 @@ export function actionError(
   error: unknown,
   fallback = "عملیات انجام نشد. لطفاً دوباره تلاش کنید.",
 ): Extract<ActionResult, { status: "error" }> {
+  if (isDatabaseUnavailable(error))
+    return { status: "error", message: databaseUnavailableMessage };
   if (error instanceof InputValidationError)
     return {
       status: "error",

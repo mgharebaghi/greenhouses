@@ -4,13 +4,23 @@ import type { SupplierRecord } from "@/features/suppliers/types/record";
 import type { SeedPackageRecord } from "./record";
 
 export type SeedPackageDetails = SeedPackageRecord & {
-  Tbl_suppliers: Pick<
+  supplier: Pick<
     SupplierRecord,
     "CompanyName" | "FirstName" | "LastName" | "Legal"
   > | null;
-  Tbl_plantVariety:
+  variety:
     | (Pick<PlantVarietyRecord, "VarietyName"> & {
-        Tbl_Plants: Pick<PlantRecord, "CommonName"> | null;
+        plant: Pick<PlantRecord, "CommonName"> | null;
       })
     | null;
 };
+
+export type SeedPackageOption = Pick<
+  SeedPackageDetails,
+  | "ID"
+  | "SerialNumber"
+  | "PackageType"
+  | "ProducerCompany"
+  | "supplier"
+  | "variety"
+>;

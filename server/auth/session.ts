@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import "server-only";
 import { prisma } from "../db/prisma";
 
@@ -44,7 +45,7 @@ export async function CreateSession(data: {
   return { token, expiresAt, ttlDays };
 }
 
-export async function ReadSession(): Promise<Session | null> {
+export const ReadSession = cache(async (): Promise<Session | null> => {
   const raw = (await cookies()).get("GHSession")?.value;
   if (!raw) return null;
   if (!raw?.startsWith("csn_")) return null;
@@ -77,7 +78,7 @@ export async function ReadSession(): Promise<Session | null> {
   if (user.IsActive !== true) return { status: "error", code: 403 };
 
   return { status: "ok", code: 200, id: user.ID, username: user.Username };
-}
+});
 
 export async function DeleteSession() {
   const raw = (await cookies()).get("GHSession")?.value;

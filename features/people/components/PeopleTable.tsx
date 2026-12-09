@@ -11,7 +11,7 @@ import TableActions from "@/shared/components/TableActions";
 import { download, generateCsv, mkConfig } from "export-to-csv";
 import { useState } from "react";
 import { headers, peopleCSVData } from "../exports/csv";
-import { PeopleReadDTO } from "../schema";
+import type { PeopleReadDTO } from "../types";
 import PersonDetailModal from "./PersonDetailModal";
 
 type PeopleTableProps = {

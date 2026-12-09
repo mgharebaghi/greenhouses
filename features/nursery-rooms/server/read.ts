@@ -5,10 +5,26 @@ import { requireSession } from "@/server/auth/require-session";
 import { prisma } from "@/server/db/prisma";
 import type { NurseryRoomRecord } from "../types/record";
 
+const recordSelect = {
+  ID: true,
+  NurseryRoomCode: true,
+  NurseryRoomName: true,
+  TemperatureMin: true,
+  TemperatureMax: true,
+  HumidityMin: true,
+  HumidityMax: true,
+  LightType: true,
+  LightHoursPerDay: true,
+  CO2Range: true,
+  StrelizationMethod: true,
+  NurseryRoomCreatedAt: true,
+} as const;
+
 export async function getAllNurseryRooms(): Promise<NurseryRoomRecord[]> {
   try {
     await requireSession();
     const nurseryRooms = await prisma.tbl_NurseryRoom.findMany({
+      select: recordSelect,
       orderBy: {
         ID: "desc",
       },
@@ -33,6 +49,7 @@ export async function getNurseryRoomById(
   try {
     await requireSession();
     const nurseryRoom = await prisma.tbl_NurseryRoom.findUnique({
+      select: recordSelect,
       where: { ID: id },
     });
     if (!nurseryRoom) return null;

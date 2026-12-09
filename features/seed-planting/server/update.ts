@@ -4,7 +4,9 @@ import { requireSession } from "@/server/auth/require-session";
 import { parseInput, recordIdSchema } from "@/shared/validation/input";
 import { seedPlantingInputSchema } from "../schema";
 
-import { prisma } from "@/server/db/prisma";
+import { resolveRegistryReference } from "@/features/people/server/registry";
+import { assertUnchangedOrder } from "@/features/orders/server/production-order";
+import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 
 export async function updateSeedPlanting(id: number, input: unknown) {
@@ -13,7 +15,6 @@ export async function updateSeedPlanting(id: number, input: unknown) {
     const data = parseInput(seedPlantingInputSchema, input);
     parseInput(recordIdSchema, id);
     const payload = {
-      OrderID: Number(data.OrderID),
       GreenhouseID: data.GreenhouseID ? Number(data.GreenhouseID) : null,
       SeedType: Boolean(data.SeedType),
       PlantingDate: data.PlantingDate ?? null,
@@ -25,12 +26,26 @@ export async function updateSeedPlanting(id: number, input: unknown) {
       PlantingBed: data.PlantingBed,
       PlantingBedRatio: data.PlantingBedRatio ?? null,
       GerminationDate: data.GerminationDate ?? null,
-      TechnicianID: data.TechnicianID ? Number(data.TechnicianID) : null,
     };
 
-    await prisma.tbl_SeedPlanting.update({
-      where: { ID: id },
-      data: payload,
+    await serializableTransaction(async (tx) => {
+      const saved = await tx.tbl_SeedPlanting.findUniqueOrThrow({
+        where: { ID: id },
+        select: { OrderID: true },
+      });
+      assertUnchangedOrder(saved.OrderID, data.OrderID);
+
+      const TechnicianID =
+        data.TechnicianPersonID == null
+          ? data.TechnicianPersonID
+          : await resolveRegistryReference(tx, data.TechnicianPersonID, {
+              kind: "natural",
+              field: "TechnicianPersonID",
+            });
+      await tx.tbl_SeedPlanting.update({
+        where: { ID: id },
+        data: { ...payload, TechnicianID },
+      });
     });
 
     revalidatePath("/dashboard/seed-planting");

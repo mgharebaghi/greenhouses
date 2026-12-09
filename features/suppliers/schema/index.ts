@@ -23,6 +23,7 @@ export function supplierPhoneNumber(
 }
 
 export const supplierFieldsSchema = z.object({
+  PersonKind: z.enum(["natural", "legal"]).optional(),
   People_CompaniesID: recordIdSchema,
   CompanyName: optionalSupplierText(150),
   BrandName: optionalSupplierText(150),

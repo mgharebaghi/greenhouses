@@ -4,7 +4,8 @@ import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { runDeletion, ActionFailure } from "@/shared/forms/delete-record";
 
-import type { SeedPackageDetails } from "@/features/seed-packages/types/details";
+import type { SeedPackageOption } from "@/features/seed-packages/types/details";
+import type { PersonChoice } from "@/features/people/types/options";
 import type { WarehouseRecord } from "@/features/warehouses/types/record";
 
 import { csvRows } from "@/shared/exports/csv";
@@ -29,14 +30,16 @@ import SeedWarehousingFormModal from "./SeedWarehousingFormModal";
 
 interface Props {
   data: WarehouseTransactionDetails[];
-  seedPackages: SeedPackageDetails[];
-  warehouses: WarehouseRecord[];
+  seedPackages: SeedPackageOption[];
+  warehouses: Pick<WarehouseRecord, "ID" | "WarehouseName">[];
+  recorders: PersonChoice[];
 }
 
 export default function SeedWarehousingTable({
   data: initialData,
   seedPackages,
   warehouses,
+  recorders,
 }: Props) {
   const { data, setData, loading, refresh, setLoading } = useRemoteList(
     getAllSeedWarehousing,
@@ -106,9 +109,9 @@ export default function SeedWarehousingTable({
       width: 150,
       render: (_: unknown, record: WarehouseTransactionDetails) => (
         <span>
-          {record.Tbl_SeedPackage?.SerialNumber}{" "}
+          {record.seedPackage?.SerialNumber}{" "}
           <span className="text-xs text-slate-400">
-            ({record.Tbl_SeedPackage?.PackageType})
+            ({record.seedPackage?.PackageType})
           </span>
         </span>
       ),
@@ -118,7 +121,7 @@ export default function SeedWarehousingTable({
       key: "Warehouse",
       width: 150,
       render: (_: unknown, record: WarehouseTransactionDetails) =>
-        record.Tbl_Warehouses?.WarehouseName || "-",
+        record.warehouse?.WarehouseName || "-",
     },
     {
       title: "تاریخ",
@@ -176,6 +179,7 @@ export default function SeedWarehousingTable({
         data={formModal.data}
         seedPackages={seedPackages}
         warehouses={warehouses}
+        recorders={recorders}
         refreshData={refresh}
       />
 

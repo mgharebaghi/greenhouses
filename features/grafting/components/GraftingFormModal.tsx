@@ -26,6 +26,8 @@ import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
+import PersonSelect from "@/features/people/components/PersonSelect";
+import ProductionOrderSelect from "@/features/orders/components/ProductionOrderSelect";
 
 import Modal from "@/shared/components/FormModal";
 
@@ -34,12 +36,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState, type ComponentProps } from "react";
 import { Controller, FormProvider, useForm } from "react-hook-form";
 import { createGraftingOperation, updateGraftingOperation } from "../actions";
-import { createGraftingOperationSchema } from "../schema";
-import {
-  GraftingCreateDTO,
-  GraftingFormData,
-  GraftingOperationWithDetails,
-} from "../types";
+import { updateGraftingOperationSchema } from "../schema";
+import { GraftingFormData, GraftingOperationWithDetails } from "../types";
 import GraftingWorkers from "./GraftingWorkers";
 
 interface Props {
@@ -47,16 +45,28 @@ interface Props {
   onCancel: () => void;
   refreshData: RefreshFormList;
   formData: GraftingFormData;
-  initialData?:
-    Partial<GraftingCreateDTO> | GraftingOperationWithDetails | null;
+  initialData?: GraftingOperationWithDetails | null;
 }
 
 type GraftingFormValues = import("zod").input<
-  typeof createGraftingOperationSchema
+  typeof updateGraftingOperationSchema
 >;
 
 const resolveGrafting = withoutBlankPathErrors(
-  zodResolver(createGraftingOperationSchema, validationOptions, { raw: true }),
+  zodResolver(updateGraftingOperationSchema, validationOptions, { raw: true }),
+);
+const resolveGraftingWithTechnician = withoutBlankPathErrors(
+  zodResolver(
+    updateGraftingOperationSchema.refine(
+      (data) => data.TechnicianPersonID !== undefined,
+      {
+        path: ["TechnicianPersonID"],
+        message: "یک تکنسین با سمت «پیوند زن» انتخاب کنید.",
+      },
+    ),
+    validationOptions,
+    { raw: true },
+  ),
 );
 const operationFields = [
   "OrderID",
@@ -70,7 +80,7 @@ const operationFields = [
   "PlantingBedRatio",
   "GraftingClamp",
   "GraftingStick",
-  "GraftingTechnicianID",
+  "TechnicianPersonID",
 ] as const;
 
 const plantingBeds = ["مخلوط کوکوپیت و پرلیت", "پیت ماس"];
@@ -132,9 +142,26 @@ export default function GraftingFormModal({
   const [validationAttempted, setValidationAttempted] = useState(false);
 
   const isEdit = !!initialData;
+  const legacyTechnicianId = initialData?.GraftingTechnicianID;
+  const initialTechnicianId =
+    legacyTechnicianId == null
+      ? undefined
+      : formData.technicians.find(
+          (person) => person.legacyId === legacyTechnicianId,
+        )?.id;
+  const previousTechnician = initialData?.technician;
+  const previousTechnicianName = [
+    previousTechnician?.FirstName,
+    previousTechnician?.LastName,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const methods = useForm<GraftingFormValues>({
-    resolver: resolveGrafting,
+    resolver:
+      legacyTechnicianId == null
+        ? resolveGraftingWithTechnician
+        : resolveGrafting,
     mode: "onChange",
     defaultValues: {
       Workers: [],
@@ -162,15 +189,14 @@ export default function GraftingFormModal({
       if (initialData) {
         // Populate for edit
         // We need to map initialData to form structure, especially Workers
-        const workers =
-          ("Tbl_GraftWorkers" in initialData
-            ? initialData.Tbl_GraftWorkers
-            : []
-          )
-            ?.map((w) => ({
-              PersonID: w.GraftWorkerID ?? w.Tbl_People?.ID,
-            }))
-            .filter((w): w is { PersonID: number } => w.PersonID != null) || [];
+        const workers = initialData.workers.flatMap((worker) => {
+          const legacyId = worker.GraftWorkerID ?? worker.person?.ID;
+          if (legacyId == null) return [];
+          const registry = formData.people.find(
+            (person) => person.legacyId === legacyId,
+          );
+          return [{ PersonID: registry?.id ?? -legacyId }];
+        });
 
         reset({
           OrderID: initialData.OrderID ?? undefined,
@@ -184,7 +210,7 @@ export default function GraftingFormModal({
           PlantingBedRatio: initialData.PlantingBedRatio ?? undefined,
           GraftingClamp: initialData.GraftingClamp ?? undefined,
           GraftingStick: initialData.GraftingStick ?? undefined,
-          GraftingTechnicianID: initialData.GraftingTechnicianID ?? undefined,
+          TechnicianPersonID: initialTechnicianId,
           Workers: workers,
         });
       } else {
@@ -193,7 +219,7 @@ export default function GraftingFormModal({
         });
       }
     }
-  }, [open, initialData, reset]);
+  }, [open, initialData, initialTechnicianId, formData.people, reset]);
 
   // Auto-sync GraftingDate with ColdRoomExitDate if unset
   const coldRoomExitDate = watch("ColdRoomExitDate");
@@ -232,9 +258,15 @@ export default function GraftingFormModal({
         setLoading(true);
         setMessageState(null);
 
-        const id = (initialData as GraftingOperationWithDetails | null)?.ID;
+        const id = initialData?.ID;
         const res = id
-          ? await updateGraftingOperation(id, data)
+          ? await updateGraftingOperation(id, {
+              ...data,
+              TechnicianPersonID:
+                data.TechnicianPersonID === initialTechnicianId
+                  ? undefined
+                  : data.TechnicianPersonID,
+            })
           : await createGraftingOperation(data);
 
         applyHookFormErrors(setError, res);
@@ -318,17 +350,11 @@ export default function GraftingFormModal({
                         name="OrderID"
                         render={({ field, fieldState }) => (
                           <>
-                            <Select
+                            <ProductionOrderSelect
                               {...field}
-                              showSearch
-                              placeholder="انتخاب کد سفارش"
-                              optionFilterProp="label"
-
+                              aria-label="کد سفارش"
                               status={fieldState.invalid ? "error" : ""}
-                              options={formData.orders.map((o) => ({
-                                value: o.ID,
-                                label: o.OrderCode,
-                              }))}
+                              orders={formData.orders}
                               disabled={isEdit}
                             />
                             <FieldFeedback
@@ -576,20 +602,19 @@ export default function GraftingFormModal({
                     </FormLabel>
                     <Controller
                       control={control}
-                      name="GraftingTechnicianID"
+                      name="TechnicianPersonID"
                       render={({ field, fieldState }) => (
                         <>
-                          <Select
+                          <PersonSelect
                             {...field}
-                            showSearch
-                            optionFilterProp="label"
-
-                            placeholder="انتخاب تکنسین فنی"
+                            placeholder={
+                              previousTechnicianName &&
+                              initialTechnicianId == null
+                                ? `تکنسین فعلی: ${previousTechnicianName}`
+                                : "انتخاب تکنسین پیوند"
+                            }
                             status={fieldState.invalid ? "error" : ""}
-                            options={formData.people.map((p) => ({
-                              value: p.ID,
-                              label: `${p.FirstName} ${p.LastName} - ${p.NationalCode || "بدون کد ملی"}`,
-                            }))}
+                            people={formData.technicians}
                           />
                           <FieldFeedback message={fieldState.error?.message} />
                         </>
@@ -625,6 +650,7 @@ export default function GraftingFormModal({
 
                 <GraftingWorkers
                   people={formData.people}
+                  savedWorkers={initialData?.workers}
                   loading={loading}
                   orderCode={selectedOrder?.OrderCode || ""}
                 />

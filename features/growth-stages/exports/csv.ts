@@ -12,7 +12,7 @@ export async function growthStagesCSVData(
   const data = source ?? [];
   return data.map((item) => ({
     ...item,
-    VarietyName: item.Tbl_plantVariety?.VarietyName ?? "",
+    VarietyName: item.variety?.VarietyName ?? "",
   }));
 }
 

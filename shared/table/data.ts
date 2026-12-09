@@ -123,6 +123,28 @@ export function visiblePage(
   return Math.min(Math.max(1, current), Math.max(1, Math.ceil(total / size)));
 }
 
+export function paginationPages(current: number, totalPages: number) {
+  if (totalPages <= 7)
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+
+  if (current <= 4) return [1, 2, 3, 4, 5, "after", totalPages] as const;
+  if (current >= totalPages - 3)
+    return [
+      1,
+      "before",
+      ...Array.from({ length: 5 }, (_, index) => totalPages - 4 + index),
+    ] as const;
+  return [
+    1,
+    "before",
+    current - 1,
+    current,
+    current + 1,
+    "after",
+    totalPages,
+  ] as const;
+}
+
 export function displayCell(value: unknown): string | number {
   return value == null || value === ""
     ? "-"

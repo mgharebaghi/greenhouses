@@ -67,7 +67,7 @@ export default function SeedPackageTable({
       title: "تامین کننده",
       key: "Supplier",
       render: (_: unknown, record: SeedPackageDetails) => {
-        const s = record.Tbl_suppliers;
+        const s = record.supplier;
         if (!s) return record.ProducerCompany || "—";
         return s.Legal ? s.CompanyName : `${s.FirstName} ${s.LastName}`;
       },
@@ -76,7 +76,7 @@ export default function SeedPackageTable({
       title: "واریته - رقم",
       key: "VarietyName",
       render: (_: unknown, record: SeedPackageDetails) =>
-        record.Tbl_plantVariety?.VarietyName || "—",
+        record.variety?.VarietyName || "—",
     },
     {
       title: "تعداد",

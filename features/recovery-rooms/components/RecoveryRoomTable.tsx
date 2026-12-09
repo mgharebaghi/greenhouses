@@ -72,15 +72,13 @@ export default function RecoveryRoomTable({
       title: "کد سفارش",
       key: "OrderCode",
       render: (_: unknown, record: RecoveryRoomListItem) =>
-        record.Tbl_GraftingOperation?.Tbl_Orders?.OrderCode || "—",
+        record.operation?.order?.OrderCode || "—",
     },
     {
       title: "نام مشتری",
       key: "Customer",
       render: (_: unknown, record: RecoveryRoomListItem) => {
-        const p =
-          record.Tbl_GraftingOperation?.Tbl_Orders
-            ?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People;
+        const p = record.operation?.order?.customer;
         return p ? `${p.FirstName} ${p.LastName}` : "—";
       },
     },
@@ -112,8 +110,7 @@ export default function RecoveryRoomTable({
             setDeleteModal({
               open: true,
               id: record.ID,
-              name:
-                record.Tbl_GraftingOperation?.Tbl_Orders?.OrderCode || "سفارش",
+              name: record.operation?.order?.OrderCode || "سفارش",
             })
           }
           onEdit={() => setFormModal({ open: true, data: record })}
