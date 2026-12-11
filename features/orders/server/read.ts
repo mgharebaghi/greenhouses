@@ -14,6 +14,7 @@ import {
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import type { ProductionOrderOption } from "../types/options";
+import { queryOrderProductionHistory } from "./production-history";
 
 const orderOptionPackage = {
   select: {
@@ -108,6 +109,16 @@ export async function getOrderById(id: number) {
   try {
     await requireSession();
     return queryById(id);
+  } catch (error) {
+    throw readError(error);
+  }
+}
+
+export async function getOrderProductionHistory(id: number) {
+  try {
+    await requireSession();
+    if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) return null;
+    return await queryOrderProductionHistory(id);
   } catch (error) {
     throw readError(error);
   }

@@ -11,11 +11,8 @@ import DetailModal, {
   InfoCard,
 } from "@/shared/components/DetailModal";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
-import {
-  ExperimentOutlined,
-  ShoppingOutlined,
-  UserOutlined,
-} from "@ant-design/icons";
+import { ExperimentOutlined, ShoppingOutlined } from "@ant-design/icons";
+import OrderProductionHistory from "./OrderProductionHistory";
 
 interface OrdersDetailModalProps {
   open: boolean;
@@ -61,56 +58,58 @@ export default function OrdersDetailModal({
       onClose={onClose}
       title="جزئیات سفارش"
       icon={<ShoppingOutlined />}
-      width={800} // Ensuring enough width for the new layout
+      width={1080}
     >
-      <div className="grid min-w-0 gap-3">
-        <DetailIdentity label="کد سفارش" code={data.OrderCode} id={data.ID}>
-          <QRCodeCanvas value={publicOrderUrl(data.ID)} size={104} />
-        </DetailIdentity>
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
+      <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+        <div className="lg:col-start-1 lg:row-start-1">
+          <DetailIdentity label="کد سفارش" code={data.OrderCode} id={data.ID}>
+            <QRCodeCanvas value={publicOrderUrl(data.ID)} size={76} />
+          </DetailIdentity>
+        </div>
+        <div className="grid min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {open && <OrderProductionHistory key={data.ID} orderId={data.ID} />}
+        </div>
+        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:col-start-1 lg:row-start-2 lg:grid-rows-[auto_1fr]">
           {/* اطلاعات سفارش */}
-          <InfoCard
-            title="اطلاعات سفارش"
-            icon={<ShoppingOutlined />}
-            items={[
-              {
-                label: "تعداد سفارش",
-                value:
-                  data.OrderCount != null
-                    ? `${data.OrderCount.toLocaleString()} عدد`
+          <div className="grid md:col-span-2">
+            <InfoCard
+              title="اطلاعات سفارش"
+              icon={<ShoppingOutlined />}
+              items={[
+                {
+                  label: "تعداد سفارش",
+                  value:
+                    data.OrderCount != null
+                      ? `${data.OrderCount.toLocaleString()} عدد`
+                      : "—",
+                },
+                {
+                  label: "تاریخ ثبت",
+                  value: formatPersianDate(data.OrderDate),
+                },
+                {
+                  label: "مشتری",
+                  value: data.customer
+                    ? `${data.customer.FirstName} ${data.customer.LastName}`
                     : "—",
-              },
-              { label: "تاریخ ثبت", value: formatPersianDate(data.OrderDate) },
-            ]}
-          />
-
-          {/* افراد مرتبط */}
-          <InfoCard
-            title="افراد مرتبط"
-            icon={<UserOutlined />}
-            items={[
-              {
-                label: "مشتری",
-                value: data.customer
-                  ? `${data.customer.FirstName} ${data.customer.LastName}`
-                  : "—",
-              },
-              {
-                label: "مدیر پروژه",
-                value: data.projectManager
-                  ? `${data.projectManager.FirstName} ${data.projectManager.LastName}`
-                  : "—",
-              },
-              {
-                label: "نام مجری",
-                value: data.supplier
-                  ? data.supplier.Legal
-                    ? data.supplier.CompanyName
-                    : `${data.supplier.FirstName} ${data.supplier.LastName}`
-                  : "—",
-              },
-            ]}
-          />
+                },
+                {
+                  label: "مدیر پروژه",
+                  value: data.projectManager
+                    ? `${data.projectManager.FirstName} ${data.projectManager.LastName}`
+                    : "—",
+                },
+                {
+                  label: "نام مجری",
+                  value: data.supplier
+                    ? data.supplier.Legal
+                      ? data.supplier.CompanyName
+                      : `${data.supplier.FirstName} ${data.supplier.LastName}`
+                    : "—",
+                },
+              ]}
+            />
+          </div>
 
           {/* بذر پایه */}
           <InfoCard
