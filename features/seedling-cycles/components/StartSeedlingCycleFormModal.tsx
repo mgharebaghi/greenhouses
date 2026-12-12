@@ -234,9 +234,6 @@ export default function StartSeedlingCycleFormModal({
                       style={{ imageRendering: "pixelated" }}
                     />
                   </div>
-                  <span className="text-xs font-mono font-bold text-slate-600 mt-2 bg-slate-100 px-2 py-0.5 rounded dark:bg-slate-800 dark:text-slate-200">
-                    {selectedOrder.OrderCode}
-                  </span>
                 </div>
               )}
             </div>

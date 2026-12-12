@@ -3,6 +3,7 @@ import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { parseInput, recordIdSchema } from "@/shared/validation/input";
 import { seedPlantingInputSchema } from "../schema";
+import { seedPlantingWriteValues } from "./planting-values";
 
 import { resolveRegistryReference } from "@/features/people/server/registry";
 import { assertUnchangedOrder } from "@/features/orders/server/production-order";
@@ -14,26 +15,13 @@ export async function updateSeedPlanting(id: number, input: unknown) {
     await requireSession();
     const data = parseInput(seedPlantingInputSchema, input);
     parseInput(recordIdSchema, id);
-    const payload = {
-      GreenhouseID: data.GreenhouseID ? Number(data.GreenhouseID) : null,
-      SeedType: Boolean(data.SeedType),
-      PlantingDate: data.PlantingDate ?? null,
-      SeedPlantingNumber: Number(data.SeedPlantingNumber),
-      TrayNumber: Number(data.TrayNumber),
-      CellPerTrayNumber: Number(data.CellPerTrayNumber),
-      CellHeight: Number(data.CellHeight),
-      TrayMaterial: data.TrayMaterial,
-      PlantingBed: data.PlantingBed,
-      PlantingBedRatio: data.PlantingBedRatio ?? null,
-      GerminationDate: data.GerminationDate ?? null,
-    };
-
     await serializableTransaction(async (tx) => {
       const saved = await tx.tbl_SeedPlanting.findUniqueOrThrow({
         where: { ID: id },
-        select: { OrderID: true },
+        select: { OrderID: true, CellPerTrayNumber: true },
       });
       assertUnchangedOrder(saved.OrderID, data.OrderID);
+      const payload = seedPlantingWriteValues(data, saved.CellPerTrayNumber);
 
       const TechnicianID =
         data.TechnicianPersonID == null
@@ -49,6 +37,7 @@ export async function updateSeedPlanting(id: number, input: unknown) {
     });
 
     revalidatePath("/dashboard/seed-planting");
+    revalidatePath("/dashboard/grafting");
     return { status: "ok", message: "ویرایش با موفقیت انجام شد" };
   } catch (error) {
     return actionError(error);

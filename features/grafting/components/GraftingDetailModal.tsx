@@ -1,10 +1,12 @@
 "use client";
 
+import { CELL_VOLUME_LABEL, CELL_VOLUME_UNIT } from "@/shared/domain/planting";
 import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
 
 import DetailModal, { InfoCard } from "@/shared/components/DetailModal";
+import OrderCustomerIdentity from "@/shared/components/OrderCustomerIdentity";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import {
   BarcodeOutlined,
@@ -27,7 +29,7 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
     <DetailModal
       open={open}
       onClose={onCancel}
-      title={`جزئیات عملیات پیوند - ${record.order?.OrderCode || ""}`}
+      title="جزئیات عملیات پیوند"
       icon={<ExperimentOutlined />}
       width={850}
     >
@@ -37,7 +39,15 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
           title="اطلاعات پایه و سفارش"
           icon={<BarcodeOutlined />}
           items={[
-            { label: "کد سفارش", value: record.order?.OrderCode || "---" },
+            {
+              label: "سفارش",
+              value: (
+                <OrderCustomerIdentity
+                  code={record.order?.OrderCode}
+                  customer={record.orderCustomerName}
+                />
+              ),
+            },
             {
               label: "نام تکنسین",
               value: record.technician
@@ -76,7 +86,13 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
               label: "تعداد حفره",
               value: record.CellPerTrayNumber?.toLocaleString() || "---",
             },
-            { label: "ارتفاع حفره", value: `${record.CellHeight} cm` },
+            {
+              label: CELL_VOLUME_LABEL,
+              value:
+                record.CellHeight == null
+                  ? "—"
+                  : `${record.CellHeight} ${CELL_VOLUME_UNIT}`,
+            },
             { label: "جنس سینی", value: record.TrayMaterial },
             { label: "بستر کشت", value: record.PlantingBed },
             {
@@ -113,14 +129,9 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
                         size={64}
                       />
                     </div>
-                    <div className="flex flex-col">
-                      <span className="text-xs text-slate-500 mb-1">
-                        کد رهگیری:
-                      </span>
-                      <span className="font-mono font-bold text-slate-700 text-lg">
-                        {record.order?.OrderCode}
-                      </span>
-                    </div>
+                    <span className="text-xs text-(--ui-muted-text)">
+                      برای دیدن سفارش اسکن کنید.
+                    </span>
                   </div>
                 ),
                 span: true,

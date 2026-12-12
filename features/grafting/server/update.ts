@@ -12,6 +12,7 @@ import { assertUnchangedOrder } from "@/features/orders/server/production-order"
 import { revalidatePath } from "next/cache";
 import { updateGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { deriveGraftingTrayCount } from "./tray-count";
 import { resolveTechnicianId } from "./technicians";
 import { resolveWorkerIds } from "./workers";
 
@@ -27,7 +28,11 @@ export async function updateGraftingOperation(
     await serializableTransaction(async (tx) => {
       const current = await tx.tbl_GraftingOperation.findUniqueOrThrow({
         where: { ID: id },
-        select: { OrderID: true, GraftingTechnicianID: true },
+        select: {
+          OrderID: true,
+          GraftingTechnicianID: true,
+          CellPerTrayNumber: true,
+        },
       });
       assertUnchangedOrder(current.OrderID, validated.OrderID);
 
@@ -59,12 +64,18 @@ export async function updateGraftingOperation(
         existingPersonIds,
       );
 
+      const trayCount = await deriveGraftingTrayCount(
+        tx,
+        validated.OrderID,
+        validated.CellPerTrayNumber,
+        current.CellPerTrayNumber,
+      );
       await tx.tbl_GraftingOperation.update({
         where: { ID: id },
         data: {
           ColdRoomExitDate: validated.ColdRoomExitDate,
           GraftingDate: validated.GraftingDate,
-          TrayNumber: validated.TrayNumber,
+          TrayNumber: trayCount,
           CellPerTrayNumber: validated.CellPerTrayNumber,
           CellHeight: validated.CellHeight,
           TrayMaterial: validated.TrayMaterial,

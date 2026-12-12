@@ -67,7 +67,8 @@ export default function StartSeedlingCycleDetailModal({
           title="اطلاعات پایه و سفارش"
           icon={<BarcodeOutlined />}
           items={[
-            { label: "کد سفارش", value: record.order?.OrderCode || "---" },
+            { label: "کد سفارش", value: record.order?.OrderCode || "—" },
+            { label: "نام مشتری", value: record.order?.customerName },
             {
               label: "نوع بذر",
               value: renderSeedType(record.SeedType),
@@ -159,9 +160,6 @@ export default function StartSeedlingCycleDetailModal({
                         style={{ imageRendering: "pixelated" }}
                       />
                     </div>
-                    <span className="text-xs font-mono font-bold text-slate-500 mt-2 bg-slate-100 px-2 py-0.5 rounded">
-                      {record.order?.OrderCode}
-                    </span>
                   </div>
                 ),
                 span: true,

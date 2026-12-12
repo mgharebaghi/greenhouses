@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  CELL_VOLUME_LABEL,
+  CELL_VOLUME_UNIT,
+  PURE_PERLITE,
+  trayCellOptions,
+} from "@/shared/domain/planting";
 import { loadFormOptions } from "@/shared/forms/load-options";
 
 import {
@@ -8,12 +14,14 @@ import {
   FormActions,
   FormGrid,
   FormItem,
+  FormLabel,
   InputNumber,
   Select,
 } from "@/shared/components/FormControls";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { SeedTypePicker } from "@/shared/components/SeedType";
 
+import { seedPlantingTrayCount } from "../domain/tray-count";
 import { seedPlantingInputSchema } from "../schema";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
@@ -35,7 +43,7 @@ import {
   updateSeedPlanting,
 } from "@/features/seed-planting/actions";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 // Types
 type SelectOption = {
@@ -69,7 +77,11 @@ export default function SeedPlantingFormModal({
   const [mounted, setMounted] = useState(false);
 
   // State for the custom logic
+  const trayCountId = useId();
   const orderId = Form.useWatch("OrderID", form);
+  const planted = Form.useWatch("SeedPlantingNumber", form);
+  const cells = Form.useWatch("CellPerTrayNumber", form);
+  const trayCount = seedPlantingTrayCount(planted, cells);
   const selectedOrder = orders.find((order) => order.ID === orderId);
   const [seedType, setSeedType] = useState<boolean | null>(null); // true = Scion, false = Rootstock
 
@@ -255,9 +267,6 @@ export default function SeedPlantingFormModal({
                     style={{ imageRendering: "pixelated" }}
                   />
                 </div>
-                <span className="text-xs font-mono font-bold text-slate-600 mt-2 bg-slate-100 px-2 py-0.5 rounded dark:bg-slate-800 dark:text-slate-200">
-                  {selectedOrder.OrderCode}
-                </span>
               </div>
             )}
           </div>
@@ -315,43 +324,6 @@ export default function SeedPlantingFormModal({
             />
           </FormItem>
 
-          <FormItem
-            label="تعداد سینی"
-            name="TrayNumber"
-            rules={[{ required: true }]}
-          >
-            <InputNumber min={0} />
-          </FormItem>
-
-          <FormItem
-            label="تعداد حفره"
-            name="CellPerTrayNumber"
-            rules={[{ required: true }]}
-          >
-            <Select
-              options={[
-                { label: "24", value: 24 },
-                { label: "45", value: 45 },
-                { label: "52", value: 52 },
-                { label: "72", value: 72 },
-                { label: "105", value: 105 },
-                { label: "128", value: 128 },
-              ]}
-            />
-          </FormItem>
-
-          <FormItem
-            label="ابعاد حفره (cm)"
-            name="CellHeight"
-            rules={[{ required: true }]}
-          >
-            <InputNumber
-              min={0}
-
-              suffix="cm"
-            />
-          </FormItem>
-
           <FormItem label="جنس سینی" name="TrayMaterial">
             <Select
               options={[
@@ -360,6 +332,40 @@ export default function SeedPlantingFormModal({
               ]}
             />
           </FormItem>
+
+          <FormItem
+            label="تعداد حفره"
+            name="CellPerTrayNumber"
+            rules={[{ required: true }]}
+          >
+            <Select options={trayCellOptions(record?.CellPerTrayNumber)} />
+          </FormItem>
+
+          <FormItem
+            label={CELL_VOLUME_LABEL}
+            name="CellHeight"
+            rules={[{ required: true }]}
+          >
+            <InputNumber
+              min={0}
+
+              suffix={CELL_VOLUME_UNIT}
+            />
+          </FormItem>
+
+          <div className="min-w-0">
+            <FormLabel htmlFor={trayCountId}>تعداد سینی</FormLabel>
+            <output
+              id={trayCountId}
+              aria-label="تعداد سینی محاسبه‌شده"
+              className="flex min-h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100"
+            >
+              {trayCount == null ? "—" : trayCount.toLocaleString("fa-IR")}
+            </output>
+            <p className="mt-1 text-xs text-(--ui-muted-text)">
+              تعداد بذر کاشته‌شده ÷ حفرهٔ هر سینی، گرد به بالا
+            </p>
+          </div>
         </FormGrid>
 
         {/* Section 3: Bedding Info */}
@@ -368,6 +374,7 @@ export default function SeedPlantingFormModal({
             <Select
               options={[
                 { label: "کوکوپیت خالص", value: "کوکوپیت خالص" },
+                { label: PURE_PERLITE, value: PURE_PERLITE },
                 {
                   label: "مخلوط کوکوپیت و پرلیت",
                   value: "مخلوط کوکوپیت و پرلیت",

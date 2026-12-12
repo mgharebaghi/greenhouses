@@ -20,6 +20,7 @@ import { recoveryRoomSchema } from "../schema";
 import { publicOrderUrl } from "@/shared/config/public-urls";
 
 import Modal from "@/shared/components/FormModal";
+import { orderCustomerLabel } from "@/shared/components/OrderCustomerIdentity";
 import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
@@ -35,6 +36,7 @@ import { UserOutlined } from "@ant-design/icons";
 
 import { useEffect, useMemo, useState } from "react";
 import { RecoveryGraftingOpDTO, RecoveryRoomListItem } from "../types";
+import { recoveryCustomerName } from "../domain/order-customer";
 
 interface RecoveryRoomFormModalProps {
   open: boolean;
@@ -102,10 +104,7 @@ export default function RecoveryRoomFormModal({
       setMessage(null);
       if (isEditMode && data) {
         const op = data.operation;
-        const customer = op?.order?.customer;
-        const customerName = customer
-          ? `${customer.FirstName} ${customer.LastName}`
-          : "—";
+        const customerName = recoveryCustomerName(op?.order) || "—";
 
         const workersArr = op?.workers || [];
 
@@ -140,10 +139,7 @@ export default function RecoveryRoomFormModal({
   const handleOpChange = (value: number) => {
     const op = graftingOps.find((o) => o.ID === value);
     if (op) {
-      const customer = op.order?.customer;
-      const customerName = customer
-        ? `${customer.FirstName} ${customer.LastName}`
-        : "—";
+      const customerName = recoveryCustomerName(op.order) || "—";
 
       setSelectedOpDetails({
         OrderID: op.OrderID ?? null,
@@ -218,10 +214,14 @@ export default function RecoveryRoomFormModal({
     }
   };
 
-  const opOptions = graftingOps.map((op) => ({
-    value: op.ID,
-    label: op.order?.OrderCode || `بدون کد (${op.ID})`,
-  }));
+  const opOptions = graftingOps.map((op) => {
+    const code = op.order?.OrderCode || `بدون کد (${op.ID})`;
+    return {
+      value: op.ID,
+      code,
+      label: orderCustomerLabel(code, recoveryCustomerName(op.order)),
+    };
+  });
 
   return (
     <Modal
@@ -268,7 +268,10 @@ export default function RecoveryRoomFormModal({
                   placeholder="انتخاب کنید"
                   showSearch
                   optionFilterProp="label"
-
+                  labelRender={({ value, label }) =>
+                    opOptions.find((option) => option.value === value)?.code ??
+                    label
+                  }
                   disabled={isEditMode}
                 />
               </FormItem>
@@ -299,9 +302,6 @@ export default function RecoveryRoomFormModal({
                     value={publicOrderUrl(selectedOpDetails.OrderID)}
                     size={80}
                   />
-                  <span className="text-[11px] text-slate-600 mt-2 dark:text-slate-300 font-mono break-all text-center max-w-[100px]">
-                    {selectedOpDetails.OrderCode}
-                  </span>
                 </div>
               )}
           </div>

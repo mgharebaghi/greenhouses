@@ -72,6 +72,7 @@ test("pages, public order QR and person form options can read a database without
       count: async () => 0,
     },
     tbl_SeedPlanting: {
+      groupBy: async () => [],
       findMany: rows([{ ID: 4, Tbl_People: legacyPerson, Tbl_Orders: null }]),
       aggregate: async () => ({ _count: { _all: 0 }, _sum: {} }),
     },

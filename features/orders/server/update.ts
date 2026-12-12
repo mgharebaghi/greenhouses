@@ -52,7 +52,6 @@ export async function updateOrder(id: number, input: unknown) {
       return tx.tbl_Orders.update({
         where: { ID: id },
         data: {
-          OrderCode: data.OrderCode,
           CustomerID,
           SupplierID: data.SupplierID,
           ProjectManager,

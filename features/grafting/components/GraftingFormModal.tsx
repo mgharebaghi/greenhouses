@@ -24,6 +24,13 @@ import {
 
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
+import {
+  CELL_VOLUME_LABEL,
+  CELL_VOLUME_UNIT,
+  PURE_PERLITE,
+  requiredTrayCount,
+  trayCellOptions,
+} from "@/shared/domain/planting";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
 import PersonSelect from "@/features/people/components/PersonSelect";
@@ -31,6 +38,7 @@ import ProductionOrderSelect from "@/features/orders/components/ProductionOrderS
 
 import Modal from "@/shared/components/FormModal";
 
+import OrderCustomerIdentity from "@/shared/components/OrderCustomerIdentity";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState, type ComponentProps } from "react";
@@ -72,7 +80,6 @@ const operationFields = [
   "OrderID",
   "ColdRoomExitDate",
   "GraftingDate",
-  "TrayNumber",
   "CellPerTrayNumber",
   "CellHeight",
   "TrayMaterial",
@@ -83,7 +90,7 @@ const operationFields = [
   "TechnicianPersonID",
 ] as const;
 
-const plantingBeds = ["مخلوط کوکوپیت و پرلیت", "پیت ماس"];
+const plantingBeds = ["مخلوط کوکوپیت و پرلیت", "پیت ماس", PURE_PERLITE];
 const graftingClamps = [
   "سیلیکونی",
   "پلاستیکی U شکل",
@@ -202,7 +209,6 @@ export default function GraftingFormModal({
           OrderID: initialData.OrderID ?? undefined,
           ColdRoomExitDate: initialData.ColdRoomExitDate ?? undefined,
           GraftingDate: initialData.GraftingDate ?? undefined,
-          TrayNumber: initialData.TrayNumber ?? undefined, // Handle both for safety/migration
           CellPerTrayNumber: initialData.CellPerTrayNumber ?? undefined,
           CellHeight: initialData.CellHeight ?? undefined,
           TrayMaterial: initialData.TrayMaterial ?? undefined,
@@ -234,13 +240,26 @@ export default function GraftingFormModal({
 
   const selectedOrderId = watch("OrderID");
   const selectedOrder = formData.orders.find((o) => o.ID === selectedOrderId);
-  // Correct QR URL Format
-  const orderQrContent = selectedOrder ? publicOrderUrl(selectedOrder.ID) : "";
+  const seedCount = selectedOrder?.plantedSeedCount ?? null;
+  const cells = watch("CellPerTrayNumber");
+  const trayCount = requiredTrayCount(seedCount, cells);
+  const trayOptions = trayCellOptions(initialData?.CellPerTrayNumber);
+  const orderCode = selectedOrder?.OrderCode ?? initialData?.order?.OrderCode;
+  const customerName =
+    selectedOrder?.customerName ?? initialData?.orderCustomerName;
+  const orderQrContent = selectedOrderId ? publicOrderUrl(selectedOrderId) : "";
 
   const handleNext = async () => {
     setValidationAttempted(true);
     setMessageState(null);
     const step1Valid = await trigger(operationFields, { shouldFocus: true });
+    if (step1Valid && !requiredTrayCount(seedCount, 1)) {
+      setError("OrderID", {
+        type: "manual",
+        message: "برای این سفارش هنوز مقدار بذر کاشته‌شده ثبت نشده است.",
+      });
+      return;
+    }
 
     if (step1Valid) {
       setStep(2);
@@ -369,9 +388,6 @@ export default function GraftingFormModal({
                     {selectedOrder && (
                       <div className="flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 p-3 rounded-2xl shadow-inner min-w-[100px]">
                         <QRCodeCanvas value={orderQrContent} size={64} />
-                        <span className="text-[10px] text-slate-600 mt-1 font-mono dark:text-slate-300">
-                          {selectedOrder.OrderCode}
-                        </span>
                       </div>
                     )}
                   </div>
@@ -429,19 +445,19 @@ export default function GraftingFormModal({
                     <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
                       تعداد سینی
                     </FormLabel>
-                    <Controller
-                      control={control}
-                      name="TrayNumber"
-                      render={({ field, fieldState }) => (
-                        <>
-                          <InputNumber
-                            {...field}
-                            status={fieldState.invalid ? "error" : ""}
-                          />
-                          <FieldFeedback message={fieldState.error?.message} />
-                        </>
-                      )}
-                    />
+                    <output
+                      aria-label="تعداد سینی محاسبه‌شده"
+                      className="flex min-h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100"
+                    >
+                      {trayCount == null
+                        ? "—"
+                        : trayCount.toLocaleString("fa-IR")}
+                    </output>
+                    <p className="mt-1 text-xs text-(--ui-muted-text)">
+                      {seedCount == null
+                        ? "بر اساس تعداد بذر ثبت‌شده در کاشت"
+                        : `${seedCount.toLocaleString("fa-IR")} بذر کاشته‌شده ÷ حفرهٔ هر سینی، گرد به بالا`}
+                    </p>
                   </div>
                   <div>
                     <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
@@ -452,8 +468,12 @@ export default function GraftingFormModal({
                       name="CellPerTrayNumber"
                       render={({ field, fieldState }) => (
                         <>
-                          <InputNumber
+                          <Select<number>
                             {...field}
+                            aria-label="تعداد حفره در هر سینی"
+                            placeholder="انتخاب تعداد حفره"
+                            options={trayOptions}
+                            className="w-full"
                             status={fieldState.invalid ? "error" : ""}
                           />
                           <FieldFeedback message={fieldState.error?.message} />
@@ -463,7 +483,7 @@ export default function GraftingFormModal({
                   </div>
                   <div>
                     <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
-                      ابعاد حفره (cm)
+                      {CELL_VOLUME_LABEL}
                     </FormLabel>
                     <Controller
                       control={control}
@@ -473,7 +493,7 @@ export default function GraftingFormModal({
                           <InputNumber
                             {...field}
 
-                            suffix="cm"
+                            suffix={CELL_VOLUME_UNIT}
                             status={fieldState.invalid ? "error" : ""}
                           />
                           <FieldFeedback message={fieldState.error?.message} />
@@ -634,9 +654,10 @@ export default function GraftingFormModal({
                     <span className="block text-sm text-slate-600 mb-1 dark:text-slate-300">
                       کد سفارش
                     </span>
-                    <span className="block text-2xl font-bold text-slate-800 dark:text-white tracking-wider">
-                      {selectedOrder?.OrderCode}
-                    </span>
+                    <OrderCustomerIdentity
+                      code={orderCode}
+                      customer={customerName}
+                    />
                   </div>
                   <div className="relative group">
                     <div className="bg-white p-2 rounded-xl border border-slate-200">
@@ -652,7 +673,8 @@ export default function GraftingFormModal({
                   people={formData.workers}
                   savedWorkers={initialData?.workers}
                   loading={loading}
-                  orderCode={selectedOrder?.OrderCode || ""}
+                  orderCode={orderCode || ""}
+                  customerName={customerName}
                 />
                 <FieldFeedback
                   message={

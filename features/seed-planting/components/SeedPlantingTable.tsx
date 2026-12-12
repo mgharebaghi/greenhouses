@@ -1,5 +1,6 @@
 "use client";
 
+import { CELL_VOLUME_LABEL, CELL_VOLUME_UNIT } from "@/shared/domain/planting";
 import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
@@ -14,6 +15,9 @@ import {
 import DeleteModal, { DeleteModalProps } from "@/shared/components/DeleteModal";
 import DetailModal, { InfoCard } from "@/shared/components/DetailModal";
 import InsertionRow from "@/shared/components/InsertionRow";
+import OrderCustomerIdentity, {
+  orderCustomerLabel,
+} from "@/shared/components/OrderCustomerIdentity";
 import { renderSeedInfo, renderSeedType } from "@/shared/components/SeedType";
 import Table, { detailsColumn } from "@/shared/components/Table";
 import TableActions from "@/shared/components/TableActions";
@@ -90,9 +94,10 @@ export default function SeedPlantingTable({
       dataIndex: "order",
       key: "OrderCode",
       render: (order: SeedPlantingDetails["order"]) => (
-        <span className="font-semibold text-slate-700">
-          {order?.OrderCode || "-"}
-        </span>
+        <OrderCustomerIdentity
+          code={order?.OrderCode}
+          customer={order?.customerName}
+        />
       ),
     },
     {
@@ -147,7 +152,7 @@ export default function SeedPlantingTable({
             setDeleteModal({
               open: true,
               id: record.ID,
-              name: `کشت سفارش ${record.order?.OrderCode}`,
+              name: `کشت سفارش ${orderCustomerLabel(record.order?.OrderCode, record.order?.customerName)}`,
               onClose: () => setDeleteModal(null),
               onDelete: handleDelete,
             })
@@ -240,6 +245,7 @@ export default function SeedPlantingTable({
               icon={<ExperimentOutlined />}
               items={[
                 { label: "کد سفارش", value: viewRecord.order?.OrderCode },
+                { label: "نام مشتری", value: viewRecord.order?.customerName },
                 {
                   label: "گلخانه",
                   value: viewRecord.greenhouse?.GreenhouseName || "—",
@@ -279,10 +285,11 @@ export default function SeedPlantingTable({
                   value: viewRecord.CellPerTrayNumber,
                 },
                 {
-                  label: "ابعاد حفره",
-                  value: viewRecord.CellHeight
-                    ? `${viewRecord.CellHeight} cm`
-                    : "—",
+                  label: CELL_VOLUME_LABEL,
+                  value:
+                    viewRecord.CellHeight != null
+                      ? `${viewRecord.CellHeight} ${CELL_VOLUME_UNIT}`
+                      : "—",
                 },
                 { label: "جنس سینی", value: viewRecord.TrayMaterial },
                 { label: "بستر کشت", value: viewRecord.PlantingBed },

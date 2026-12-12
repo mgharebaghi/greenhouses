@@ -297,7 +297,10 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
     TechnicianPersonID: 1,
     Workers: [{ PersonID: 2 }],
   };
-  assert.ok(createGraftingOperationSchema.safeParse(input).success);
+  assert.equal(
+    "TrayNumber" in createGraftingOperationSchema.parse(input),
+    false,
+  );
   assert.equal(
     createGraftingOperationSchema.safeParse({
       ...input,
@@ -306,8 +309,10 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
     false,
   );
   assert.equal(
-    createGraftingOperationSchema.safeParse({ ...input, TrayNumber: 1.5 })
-      .success,
+    createGraftingOperationSchema.safeParse({
+      ...input,
+      CellPerTrayNumber: 1.5,
+    }).success,
     false,
   );
   assert.equal(

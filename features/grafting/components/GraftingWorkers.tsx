@@ -14,19 +14,21 @@ import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { useState } from "react";
 import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import type { GraftingFormData, GraftingOperationWithDetails } from "../types";
-import WorkerQRModal from "./WorkerQRModal";
+import WorkerQRModal, { type WorkerLabelData } from "./WorkerQRModal";
 
 interface GraftingWorkersProps {
   people: GraftingFormData["workers"];
   savedWorkers?: GraftingOperationWithDetails["workers"];
   loading?: boolean;
-  orderCode: string; // Passed from parent
+  orderCode: string;
+  customerName?: string | null;
 }
 
 export default function GraftingWorkers({
   people,
   savedWorkers = [],
   orderCode,
+  customerName,
 }: GraftingWorkersProps) {
   const { control, watch } = useFormContext();
   const { fields, append, remove } = useFieldArray({
@@ -35,12 +37,8 @@ export default function GraftingWorkers({
   });
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [selectedWorkerForPrint, setSelectedWorkerForPrint] = useState<{
-    workerName: string;
-    personCode: string;
-    orderCode: string;
-    orderID: number;
-  } | null>(null);
+  const [selectedWorkerForPrint, setSelectedWorkerForPrint] =
+    useState<WorkerLabelData | null>(null);
 
   // Watch OrderID from form for QR link
   const orderID = watch("OrderID");
@@ -64,7 +62,9 @@ export default function GraftingWorkers({
             .filter(Boolean)
             .join(" "),
         personCode: worker?.personCode || historical?.PersonCode || "---",
-        orderCode: orderCode,
+        nationalCode: worker?.nationalCode ?? historical?.NationalCode ?? null,
+        orderCode,
+        customerName,
         orderID: orderID,
       });
       setIsPrintModalOpen(true);

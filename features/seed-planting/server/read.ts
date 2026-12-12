@@ -114,6 +114,9 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
             SupplierID: true,
             RootstockID: true,
             ScionID: true,
+            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
+              select: personName,
+            },
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: {
               select: plantingPackageSelect,
             },
@@ -139,14 +142,21 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
           const {
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
             Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
+            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: linkedCustomer,
             ...order
           } = Tbl_Orders;
+          const customer = displayLinkedPerson(linkedCustomer);
           return {
             ...row,
             greenhouse,
             technician,
             order: {
               ...order,
+              customerName:
+                [customer?.FirstName, customer?.LastName]
+                  .map((part) => part?.trim())
+                  .filter(Boolean)
+                  .join(" ") || null,
               rootstockPackage: mapListedPackage(rootstock),
               scionPackage: mapListedPackage(scion),
             },

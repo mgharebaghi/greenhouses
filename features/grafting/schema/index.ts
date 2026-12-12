@@ -14,7 +14,6 @@ export const createGraftingOperationSchema = z.object({
   GraftingDate: calendarDateSchema,
 
   // Tray Information
-  TrayNumber: sqlInteger.min(1, "حداقل ۱ سینی"),
   CellPerTrayNumber: sqlInteger.min(1, "حداقل ۱ حفره"),
   CellHeight: sqlInteger.min(1),
   TrayMaterial: z.string().max(50),
