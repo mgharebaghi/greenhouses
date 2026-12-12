@@ -12,19 +12,28 @@ import {
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import { getProductionOrderOptions } from "@/features/orders/server/read";
-import { GraftingFormData, GraftingListResponse } from "../types";
+import type {
+  GraftingFormData,
+  GraftingListResponse,
+  GraftingOperationWithDetails,
+} from "../types";
+import { readPlantedSeedCounts } from "./tray-count";
 import { getQualifiedWorkerIds } from "./workers";
 
 export async function getGraftingFormData(): Promise<GraftingFormData> {
   try {
     await requireSession();
-    const [orders, people, workerIds] = await Promise.all([
+    const [orders, people, workerIds, plantedCounts] = await Promise.all([
       getProductionOrderOptions(),
       loadRegistryOptions(prisma, "natural", { includePersonCode: true }),
       getQualifiedWorkerIds(prisma),
+      readPlantedSeedCounts(prisma),
     ]);
     return {
-      orders,
+      orders: orders.map((order) => ({
+        ...order,
+        plantedSeedCount: plantedCounts.get(order.ID) ?? null,
+      })),
       technicians: people.map(
         ({ id, label, nationalCode, legal, legacyId }) => ({
           id,
@@ -70,6 +79,9 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
             ID: true,
             OrderCode: true,
             CustomerID: true,
+            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
+              select: personName,
+            },
             SupplierID: true,
             ProjectManager: true,
             OrderDate: true,
@@ -104,17 +116,34 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
           Tbl_People: technician,
           Tbl_GraftWorkers,
           ...operation
-        }) => ({
-          ...operation,
-          order,
-          technician: displayLinkedPerson(technician),
-          workers: Tbl_GraftWorkers.map(
-            ({ Tbl_People: person, ...worker }) => ({
-              ...worker,
-              person: displayLinkedPersonWithCode(person),
-            }),
-          ),
-        }),
+        }) => {
+          let orderFields: GraftingOperationWithDetails["order"] = null;
+          let orderCustomerName: string | null = null;
+          if (order) {
+            const {
+              Tbl_People_Tbl_Orders_CustomerIDToTbl_People: customer,
+              ...fields
+            } = order;
+            const display = displayLinkedPerson(customer ?? null);
+            orderFields = fields;
+            orderCustomerName =
+              [display?.FirstName?.trim(), display?.LastName?.trim()]
+                .filter(Boolean)
+                .join(" ") || null;
+          }
+          return {
+            ...operation,
+            order: orderFields,
+            orderCustomerName,
+            technician: displayLinkedPerson(technician),
+            workers: Tbl_GraftWorkers.map(
+              ({ Tbl_People: person, ...worker }) => ({
+                ...worker,
+                person: displayLinkedPersonWithCode(person),
+              }),
+            ),
+          };
+        },
       ),
     };
   } catch (error) {

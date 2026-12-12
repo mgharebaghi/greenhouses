@@ -15,6 +15,7 @@ export async function deleteSeedPlanting(id: number) {
     });
 
     revalidatePath("/dashboard/seed-planting");
+    revalidatePath("/dashboard/grafting");
     return { status: "ok", message: "حذف با موفقیت انجام شد" };
   } catch (error) {
     return actionError(error);

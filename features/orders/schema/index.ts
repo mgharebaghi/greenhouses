@@ -7,7 +7,6 @@ import { z } from "zod";
 
 export const orderSchema = z.object({
   ID: z.number().optional(),
-  OrderCode: z.string().trim().min(1, "کد سفارش الزامی است").max(10),
   CustomerPersonID: recordIdSchema,
   SupplierID: recordIdSchema,
   ManagerPersonID: recordIdSchema,

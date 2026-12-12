@@ -13,8 +13,9 @@ export const seedPlantingInputSchema = z.object({
   SeedType: z.boolean(),
   PlantingDate: optionalDate,
   SeedPlantingNumber: sqlInteger.nonnegative(),
-  TrayNumber: sqlInteger.nonnegative(),
-  CellPerTrayNumber: sqlInteger.nonnegative(),
+  CellPerTrayNumber: sqlInteger.positive({
+    message: "تعداد حفره را انتخاب کنید.",
+  }),
   CellHeight: sqlInteger.nonnegative(),
   TrayMaterial: optionalText(50),
   PlantingBed: optionalText(50),

@@ -24,6 +24,7 @@ export type SeedPlantingDetails = Omit<
   GerminationDate: string | null;
   order:
     | (OrderRecord & {
+        customerName?: string | null;
         rootstockPackage: PlantingPackageDetails | null;
         scionPackage: PlantingPackageDetails | null;
       })

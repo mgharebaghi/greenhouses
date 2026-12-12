@@ -11,6 +11,7 @@ import { csvRows } from "@/shared/exports/csv";
 
 import DeleteModal, { DeleteModalProps } from "@/shared/components/DeleteModal";
 import InsertionRow from "@/shared/components/InsertionRow";
+import OrderCustomerIdentity from "@/shared/components/OrderCustomerIdentity";
 import { renderSeedInfo } from "@/shared/components/SeedType";
 import Table, { detailsColumn } from "@/shared/components/Table";
 import TableActions from "@/shared/components/TableActions";
@@ -81,9 +82,10 @@ export default function StartSeedlingCycleTable({
       title: "کد سفارش",
       key: "OrderCode",
       render: (_: unknown, record: StartSeedlingCycle) => (
-        <span className="font-semibold text-slate-700 dark:text-slate-200">
-          {record.order?.OrderCode}
-        </span>
+        <OrderCustomerIdentity
+          code={record.order?.OrderCode}
+          customer={record.order?.customerName}
+        />
       ),
       searchable: true,
     },

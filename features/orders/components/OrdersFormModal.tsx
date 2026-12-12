@@ -23,7 +23,11 @@ import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
-import { createOrder, updateOrder } from "@/features/orders/actions";
+import {
+  createOrder,
+  previewOrderCode,
+  updateOrder,
+} from "@/features/orders/actions";
 import { getOrderPersonOptions } from "@/features/people/actions";
 import PersonSelect from "@/features/people/components/PersonSelect";
 import { nationalIdentifierLabel } from "@/features/people/domain/options";
@@ -89,6 +93,23 @@ export default function OrdersFormModal({
   } | null>(null);
 
   const isEditMode = !!data;
+  const [suggestedCode, setSuggestedCode] = useState<string | null>(null);
+  useEffect(() => {
+    setSuggestedCode(null);
+    if (!open || isEditMode) return;
+    let active = true;
+    void previewOrderCode()
+      .then((result) => {
+        if (active)
+          setSuggestedCode(result.status === "ok" ? result.code : null);
+      })
+      .catch(() => {
+        if (active) setSuggestedCode(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, isEditMode]);
 
   // Selected item extra info states
   const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
@@ -142,7 +163,6 @@ export default function OrdersFormModal({
       if (isEditMode && data) {
         // Populate form
         form.setFieldsValue({
-          OrderCode: data.OrderCode,
           CustomerPersonID: undefined,
           ManagerPersonID: undefined,
           SupplierID: data.SupplierID,
@@ -270,6 +290,7 @@ export default function OrdersFormModal({
 
   const handleClose = () => {
     setOpen(false);
+    setSuggestedCode(null);
     setMessage(null);
     if (!isEditMode) {
       form.resetFields();
@@ -377,11 +398,17 @@ export default function OrdersFormModal({
         {/* General Info */}
         <FormGrid title="مشخصات سفارش" columns={3}>
           <FormItem
-            name="OrderCode"
+            htmlFor="order-code-display"
             label={<span className="font-semibold">کد سفارش</span>}
-            rules={[{ required: true }]}
           >
-            <Input placeholder="ORD-XXXX" />
+            <Input
+              id="order-code-display"
+              readOnly
+              dir="ltr"
+              value={
+                isEditMode ? (data?.OrderCode ?? "—") : (suggestedCode ?? "—")
+              }
+            />
           </FormItem>
 
           <FormItem

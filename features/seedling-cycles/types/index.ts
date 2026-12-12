@@ -17,6 +17,7 @@ export interface StartSeedlingCycle {
   // Relations
   order?: {
     OrderCode?: string | null;
+    customerName?: string | null;
     rootstockPackage?: {
       variety?: SeedVariety | null;
     } | null;

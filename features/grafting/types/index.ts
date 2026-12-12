@@ -14,6 +14,7 @@ export type GraftingCreateDTO = z.infer<typeof createGraftingOperationSchema>;
 
 export type GraftingOperationWithDetails = GraftingOperationRecord & {
   order: OrderRecord | null;
+  orderCustomerName: string | null;
   technician: Pick<PersonRecord, "FirstName" | "LastName"> | null;
   workers: (GraftWorkerRecord & {
     person: Pick<
@@ -24,7 +25,7 @@ export type GraftingOperationWithDetails = GraftingOperationRecord & {
 };
 
 export interface GraftingFormData {
-  orders: ProductionOrderOption[];
+  orders: (ProductionOrderOption & { plantedSeedCount: number | null })[];
   technicians: PersonOption[];
   workers: (PersonOption & { personCode?: string | null })[];
 }

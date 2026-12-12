@@ -7,6 +7,7 @@ import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import { createGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { deriveGraftingTrayCount } from "./tray-count";
 import { resolveTechnicianId } from "./technicians";
 import { resolveWorkerIds } from "./workers";
 
@@ -25,13 +26,18 @@ export async function createGraftingOperation(
         mainData.TechnicianPersonID,
       );
       const workerIds = await resolveWorkerIds(tx, Workers);
+      const trayCount = await deriveGraftingTrayCount(
+        tx,
+        mainData.OrderID,
+        mainData.CellPerTrayNumber,
+      );
       // 1. Create the main operation record
       const operation = await tx.tbl_GraftingOperation.create({
         data: {
           OrderID: mainData.OrderID,
           ColdRoomExitDate: mainData.ColdRoomExitDate,
           GraftingDate: mainData.GraftingDate,
-          TrayNumber: mainData.TrayNumber,
+          TrayNumber: trayCount,
           CellPerTrayNumber: mainData.CellPerTrayNumber,
           CellHeight: mainData.CellHeight,
           TrayMaterial: mainData.TrayMaterial,
