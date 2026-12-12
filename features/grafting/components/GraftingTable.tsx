@@ -1,5 +1,8 @@
 "use client";
 
+import OrderCustomerIdentity, {
+  orderCustomerLabel,
+} from "@/shared/components/OrderCustomerIdentity";
 import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
@@ -18,6 +21,7 @@ import { graftingCSVData, headers } from "../exports/csv";
 import { GraftingFormData, GraftingOperationWithDetails } from "../types";
 import GraftingDetailModal from "./GraftingDetailModal";
 import GraftingFormModal from "./GraftingFormModal";
+import GraftingWorkerListModal from "./GraftingWorkerListModal";
 
 interface Props {
   initialData: GraftingOperationWithDetails[];
@@ -44,6 +48,9 @@ export default function GraftingTable({ initialData, formData }: Props) {
   // Detail Modal State
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailRecord, setDetailRecord] =
+    useState<GraftingOperationWithDetails | null>(null);
+
+  const [workerListRecord, setWorkerListRecord] =
     useState<GraftingOperationWithDetails | null>(null);
 
   // Delete Modal State
@@ -78,9 +85,10 @@ export default function GraftingTable({ initialData, formData }: Props) {
       title: "کد سفارش",
       key: "OrderCode",
       render: (_: unknown, record: GraftingOperationWithDetails) => (
-        <span className="font-semibold text-slate-700 dark:text-slate-200">
-          {record.order?.OrderCode}
-        </span>
+        <OrderCustomerIdentity
+          code={record.order?.OrderCode}
+          customer={record.orderCustomerName}
+        />
       ),
       searchable: true,
     },
@@ -126,12 +134,18 @@ export default function GraftingTable({ initialData, formData }: Props) {
       ),
     },
     {
-      title: "تعداد کارگر",
+      title: "تعداد پیوندزن",
       key: "WorkerCount",
       render: (_: unknown, record: GraftingOperationWithDetails) => (
-        <span className="badge bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 font-mono">
-          {record.workers.length}
-        </span>
+        <button
+          type="button"
+          aria-label={`مشاهدهٔ ${record.workers.length.toLocaleString("fa-IR")} پیوندزن${record.order?.OrderCode ? ` سفارش ${record.order.OrderCode}` : ""}`}
+          aria-haspopup="dialog"
+          onClick={() => setWorkerListRecord(record)}
+          className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 font-mono text-indigo-700 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200 dark:hover:bg-indigo-900 cursor-pointer"
+        >
+          {record.workers.length.toLocaleString("fa-IR")}
+        </button>
       ),
       sorter: (
         a: GraftingOperationWithDetails,
@@ -154,7 +168,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
               open: true,
               onClose: () => setDeleteModalOpen(null),
               id: record.ID,
-              name: `عملیات سفارش ${record.order?.OrderCode}`,
+              name: `عملیات سفارش ${orderCustomerLabel(record.order?.OrderCode, record.orderCustomerName)}`,
               deleteLoading: deleteModalLoading,
               onDelete: () => handleDelete(record.ID),
               msg: deleteModalMsg,
@@ -208,6 +222,13 @@ export default function GraftingTable({ initialData, formData }: Props) {
         onCancel={() => setDetailOpen(false)}
         record={detailRecord}
       />
+
+      {workerListRecord && (
+        <GraftingWorkerListModal
+          record={workerListRecord}
+          onClose={() => setWorkerListRecord(null)}
+        />
+      )}
 
       <DeleteModal
         open={deleteModalOpen?.open || false}

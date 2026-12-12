@@ -13,11 +13,13 @@ import DeleteModal, {
   type DeleteModalProps,
 } from "@/shared/components/DeleteModal";
 import InsertionRow from "@/shared/components/InsertionRow";
+import { orderCustomerLabel } from "@/shared/components/OrderCustomerIdentity";
 import Table, { detailsColumn } from "@/shared/components/Table";
 import TableActions from "@/shared/components/TableActions";
 import { download, generateCsv, mkConfig } from "export-to-csv";
 import { useState } from "react";
 import { headers, recoveryRoomCSVData } from "../exports/csv";
+import { recoveryCustomerName } from "../domain/order-customer";
 import { RecoveryRoomListItem } from "../types";
 import RecoveryRoomDetailModal from "./RecoveryRoomDetailModal";
 import RecoveryRoomFormModal from "./RecoveryRoomFormModal";
@@ -78,8 +80,7 @@ export default function RecoveryRoomTable({
       title: "نام مشتری",
       key: "Customer",
       render: (_: unknown, record: RecoveryRoomListItem) => {
-        const p = record.operation?.order?.customer;
-        return p ? `${p.FirstName} ${p.LastName}` : "—";
+        return recoveryCustomerName(record.operation?.order) || "—";
       },
     },
     {
@@ -110,7 +111,10 @@ export default function RecoveryRoomTable({
             setDeleteModal({
               open: true,
               id: record.ID,
-              name: record.operation?.order?.OrderCode || "سفارش",
+              name: orderCustomerLabel(
+                record.operation?.order?.OrderCode,
+                recoveryCustomerName(record.operation?.order),
+              ),
             })
           }
           onEdit={() => setFormModal({ open: true, data: record })}

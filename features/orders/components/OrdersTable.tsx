@@ -2,6 +2,7 @@
 
 import type { RefreshFormList } from "@/shared/forms/submit";
 
+import { orderCustomerLabel } from "@/shared/components/OrderCustomerIdentity";
 import { formatPersianDate } from "@/shared/dates/calendar";
 
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
@@ -46,7 +47,7 @@ export default function OrdersTable({
   }>({ open: false, data: null });
   const [qrModal, setQrModal] = useState<{
     open: boolean;
-    data: Pick<OrderDetails, "ID" | "OrderCode"> | null;
+    data: OrderDetails | null;
   }>({ open: false, data: null });
   const [detailModal, setDetailModal] = useState<{
     open: boolean;
@@ -136,7 +137,12 @@ export default function OrdersTable({
             setDeleteModal({
               open: true,
               id: record.ID,
-              name: record.OrderCode ?? "—",
+              name: orderCustomerLabel(
+                record.OrderCode,
+                [record.customer?.FirstName, record.customer?.LastName]
+                  .filter(Boolean)
+                  .join(" "),
+              ),
             })
           }
           onEdit={() => setFormModal({ open: true, data: record })}
