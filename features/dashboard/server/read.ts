@@ -1,12 +1,9 @@
+import { personDisplayName } from "@/features/people/domain/name";
 import "server-only";
 
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
-import {
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-  displayLinkedPerson,
-} from "@/features/people/server/registry";
+import { personNameSelect } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import { getTehranDay } from "@/shared/dates/calendar";
 import { buildActivity, recordedStage, shiftDay } from "../domain/activity";
@@ -24,7 +21,6 @@ export async function getDashboardOverview(
   const currentDay = new Date(today);
 
   try {
-    const personName = linkedPersonNameSelect(await hasPersonRegistryLink());
     const [
       dailyOrders,
       planting,
@@ -75,8 +71,8 @@ export async function getDashboardOverview(
           OrderDate: true,
           OrderCode: true,
           OrderCount: true,
-          Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-            select: personName,
+          Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+            select: personNameSelect,
           },
           _count: {
             select: {
@@ -113,17 +109,15 @@ export async function getDashboardOverview(
       expiredPackages,
       recentOrders: recentOrders.flatMap((order) => {
         if (!order.OrderDate) return [];
-        const customer = displayLinkedPerson(
-          order.Tbl_People_Tbl_Orders_CustomerIDToTbl_People,
+        const customer = personDisplayName(
+          order.Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies,
         );
         return [
           {
             id: order.ID,
             code: order.OrderCode,
             date: order.OrderDate.toISOString().slice(0, 10),
-            customer: [customer?.FirstName, customer?.LastName]
-              .filter(Boolean)
-              .join(" "),
+            customer: customer,
             quantity: order.OrderCount,
             stage: recordedStage({
               planting: order._count.Tbl_SeedPlanting,

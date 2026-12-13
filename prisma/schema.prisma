@@ -29,7 +29,7 @@ model Tbl_Greenhouses {
   GreenhouseAddress      String?                  @db.NVarChar(250)
   IsActive               Boolean?
   Notes                  String?                  @db.NVarChar(500)
-  Tbl_People             Tbl_People?              @relation(fields: [OwnerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Greenhouses_Tbl_People")
+  Tbl_People_Companies   Tbl_People_Companies?    @relation(fields: [OwnerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Greenhouses_Tbl_People_Companies")
   Tbl_SeedlingPlanting   Tbl_SeedlingPlanting[]
   Tbl_SeedPlanting       Tbl_SeedPlanting[]
   Tbl_StartSeedlingCycle Tbl_StartSeedlingCycle[]
@@ -48,26 +48,6 @@ model Tbl_NurseryRoom {
   CO2Range             String?   @db.NVarChar(50)
   StrelizationMethod   String?   @db.NVarChar(200)
   NurseryRoomCreatedAt DateTime? @db.Date
-}
-
-model Tbl_People {
-  ID                                               Int                     @id(map: "PK_Tbl_People") @default(autoincrement())
-  PersonCode                                       String?                 @db.NVarChar(6)
-  PostID                                           Int?
-  FirstName                                        String?                 @db.NVarChar(150)
-  LastName                                         String?                 @db.NVarChar(150)
-  NationalCode                                     String?                 @db.NVarChar(10)
-  PhoneNumber                                      String?                 @db.NVarChar(150)
-  EmailAddress                                     String?                 @db.NVarChar(50)
-  Profesion                                        String?                 @db.NVarChar(150)
-  Tbl_GraftingOperation                            Tbl_GraftingOperation[]
-  Tbl_GraftWorkers                                 Tbl_GraftWorkers[]
-  Tbl_Greenhouses                                  Tbl_Greenhouses[]
-  Tbl_Orders_Tbl_Orders_ProjectManagerToTbl_People Tbl_Orders[]            @relation("Tbl_Orders_ProjectManagerToTbl_People")
-  Tbl_Orders_Tbl_Orders_CustomerIDToTbl_People     Tbl_Orders[]            @relation("Tbl_Orders_CustomerIDToTbl_People")
-  Tbl_PeoplePosts                                  Tbl_PeoplePosts?        @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People_Tbl_PeoplePosts")
-  Tbl_SeedPlanting                                 Tbl_SeedPlanting[]
-  RegistryLink                                     PersonRegistryLink?
 }
 
 model Tbl_PlantGrowthStage {
@@ -134,23 +114,23 @@ model Tbl_SeedPackage {
 }
 
 model Tbl_SeedPlanting {
-  ID                 Int              @id(map: "PK_Tbl_SeedPlanting") @default(autoincrement())
-  OrderID            Int?
-  GreenhouseID       Int?
-  SeedType           Boolean?
-  PlantingDate       DateTime?        @db.Date
-  SeedPlantingNumber Int?
-  TrayNumber         Int?
-  CellPerTrayNumber  Int?
-  CellHeight         Int?
-  TrayMaterial       String?          @db.NVarChar(50)
-  PlantingBed        String?          @db.NVarChar(50)
-  PlantingBedRatio   Float?
-  GerminationDate    DateTime?        @db.Date
-  TechnicianID       Int?
-  Tbl_Greenhouses    Tbl_Greenhouses? @relation(fields: [GreenhouseID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Greenhouses")
-  Tbl_Orders         Tbl_Orders?      @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Orders")
-  Tbl_People         Tbl_People?      @relation(fields: [TechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_People")
+  ID                   Int                   @id(map: "PK_Tbl_SeedPlanting") @default(autoincrement())
+  OrderID              Int?
+  GreenhouseID         Int?
+  SeedType             Boolean?
+  PlantingDate         DateTime?             @db.Date
+  SeedPlantingNumber   Int?
+  TrayNumber           Int?
+  CellPerTrayNumber    Int?
+  CellHeight           Int?
+  TrayMaterial         String?               @db.NVarChar(50)
+  PlantingBed          String?               @db.NVarChar(50)
+  PlantingBedRatio     Float?
+  GerminationDate      DateTime?             @db.Date
+  TechnicianID         Int?
+  Tbl_People_Companies Tbl_People_Companies? @relation(fields: [TechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_SeedPlanting_PeopleCompanies")
+  Tbl_Greenhouses      Tbl_Greenhouses?      @relation(fields: [GreenhouseID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Greenhouses")
+  Tbl_Orders           Tbl_Orders?           @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Orders")
 }
 
 model Tbl_Warehouses {
@@ -204,29 +184,28 @@ model Tbl_PeoplePosts {
   ID                   Int                    @id(map: "PK_Tbl_PeoplePosts") @default(autoincrement())
   PostNumber           Int?
   PostName             String?                @db.NVarChar(100)
-  Tbl_People           Tbl_People[]
   Tbl_People_Companies Tbl_People_Companies[]
 }
 
 model Tbl_Orders {
-  ID                                                      Int                      @id(map: "PK_Tbl_Orders") @default(autoincrement())
-  OrderCode                                               String?                  @db.NVarChar(10)
-  CustomerID                                              Int?
-  SupplierID                                              Int?
-  ProjectManager                                          Int?
-  OrderDate                                               DateTime?                @db.Date
-  OrderCount                                              Int?
-  RootstockID                                             Int?
-  ScionID                                                 Int?
-  QRCode                                                  Bytes?
-  Tbl_GraftingOperation                                   Tbl_GraftingOperation[]
-  Tbl_People_Tbl_Orders_ProjectManagerToTbl_People        Tbl_People?              @relation("Tbl_Orders_ProjectManagerToTbl_People", fields: [ProjectManager], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_People")
-  Tbl_People_Tbl_Orders_CustomerIDToTbl_People            Tbl_People?              @relation("Tbl_Orders_CustomerIDToTbl_People", fields: [CustomerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_People1")
-  Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage     Tbl_SeedPackage?         @relation("Tbl_Orders_ScionIDToTbl_SeedPackage", fields: [ScionID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage")
-  Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage Tbl_SeedPackage?         @relation("Tbl_Orders_RootstockIDToTbl_SeedPackage", fields: [RootstockID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage1")
-  Tbl_suppliers                                           Tbl_Suppliers?           @relation(fields: [SupplierID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_suppliers")
-  Tbl_SeedPlanting                                        Tbl_SeedPlanting[]
-  Tbl_StartSeedlingCycle                                  Tbl_StartSeedlingCycle[]
+  ID                                                                   Int                      @id(map: "PK_Tbl_Orders") @default(autoincrement())
+  OrderCode                                                            String?                  @db.NVarChar(10)
+  CustomerID                                                           Int?
+  SupplierID                                                           Int?
+  ProjectManager                                                       Int?
+  OrderDate                                                            DateTime?                @db.Date
+  OrderCount                                                           Int?
+  RootstockID                                                          Int?
+  ScionID                                                              Int?
+  QRCode                                                               Bytes?
+  Tbl_GraftingOperation                                                Tbl_GraftingOperation[]
+  Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies Tbl_People_Companies?    @relation("Tbl_Orders_ProjectManagerToTbl_People_Companies", fields: [ProjectManager], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Orders_ProjectManager_PeopleCompanies")
+  Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies     Tbl_People_Companies?    @relation("Tbl_Orders_CustomerIDToTbl_People_Companies", fields: [CustomerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_People_Companies")
+  Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage                  Tbl_SeedPackage?         @relation("Tbl_Orders_ScionIDToTbl_SeedPackage", fields: [ScionID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage")
+  Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage              Tbl_SeedPackage?         @relation("Tbl_Orders_RootstockIDToTbl_SeedPackage", fields: [RootstockID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage1")
+  Tbl_suppliers                                                        Tbl_Suppliers?           @relation(fields: [SupplierID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_suppliers")
+  Tbl_SeedPlanting                                                     Tbl_SeedPlanting[]
+  Tbl_StartSeedlingCycle                                               Tbl_StartSeedlingCycle[]
 }
 
 model Tbl_PlantVariety {
@@ -285,21 +264,21 @@ model Tbl_Suppliers {
 }
 
 model Tbl_GraftingOperation {
-  ID                   Int                @id(map: "PK_Tbl_GraftingOperation") @default(autoincrement())
+  ID                   Int                   @id(map: "PK_Tbl_GraftingOperation") @default(autoincrement())
   OrderID              Int?
-  ColdRoomExitDate     DateTime?          @db.Date
-  GraftingDate         DateTime?          @db.Date
+  ColdRoomExitDate     DateTime?             @db.Date
+  GraftingDate         DateTime?             @db.Date
   TrayNumber           Int?
   CellPerTrayNumber    Int?
   CellHeight           Int?
-  TrayMaterial         String?            @db.NVarChar(50)
-  PlantingBed          String?            @db.NVarChar(50)
+  TrayMaterial         String?               @db.NVarChar(50)
+  PlantingBed          String?               @db.NVarChar(50)
   PlantingBedRatio     Float?
-  GraftingClamp        String?            @db.NVarChar(50)
-  GraftingStick        String?            @db.NVarChar(50)
+  GraftingClamp        String?               @db.NVarChar(50)
+  GraftingStick        String?               @db.NVarChar(50)
   GraftingTechnicianID Int?
-  Tbl_Orders           Tbl_Orders?        @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftingOperation_Tbl_Orders")
-  Tbl_People           Tbl_People?        @relation(fields: [GraftingTechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftingOperation_Tbl_People")
+  Tbl_People_Companies Tbl_People_Companies? @relation(fields: [GraftingTechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_GraftingOperation_PeopleCompanies")
+  Tbl_Orders           Tbl_Orders?           @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftingOperation_Tbl_Orders")
   Tbl_GraftWorkers     Tbl_GraftWorkers[]
 }
 
@@ -307,34 +286,30 @@ model Tbl_GraftWorkers {
   ID                    Int                    @id(map: "PK_Tbl_GraftWorkers") @default(autoincrement())
   GraftingOperationID   Int?
   GraftWorkerID         Int?
+  Tbl_People_Companies  Tbl_People_Companies?  @relation(fields: [GraftWorkerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_GraftWorkers_PeopleCompanies")
   Tbl_GraftingOperation Tbl_GraftingOperation? @relation(fields: [GraftingOperationID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftWorkers_Tbl_GraftingOperation")
-  Tbl_People            Tbl_People?            @relation(fields: [GraftWorkerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftWorkers_Tbl_People")
 }
 
 model Tbl_People_Companies {
-  ID                      Int              @id(map: "PK_Tbl_People01") @default(autoincrement())
-  Legal                   Boolean?
-  PersonCode              String?          @db.NVarChar(6)
-  PostID                  Int?
-  FirstName               String?          @db.NVarChar(150)
-  LastName                String?          @db.NVarChar(150)
-  NationalCode            String?          @db.NVarChar(11)
-  PhoneNumber             String?          @db.NVarChar(150)
-  EmailAddress            String?          @db.NVarChar(50)
-  Profession              String?          @db.NVarChar(150)
-  CompanyName             String?          @db.NVarChar(150)
-  CompanyEconomicCode     String?          @db.NVarChar(50)
-  CompanyRegistrationCode String?          @db.NVarChar(50)
-  Tbl_PeoplePosts         Tbl_PeoplePosts? @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People01_Tbl_PeoplePosts")
-  Tbl_Suppliers           Tbl_Suppliers[]
-  LegacyLink              PersonRegistryLink?
-}
-
-model PersonRegistryLink {
-  RegistryPersonID Int                 @id(map: "PK_Tbl_PersonRegistryLink")
-  LegacyPersonID   Int                 @unique(map: "UQ_Tbl_PersonRegistryLink_LegacyPersonID")
-  RegistryPerson   Tbl_People_Companies @relation(fields: [RegistryPersonID], references: [ID], onDelete: Cascade, onUpdate: NoAction, map: "FK_Tbl_PersonRegistryLink_RegistryPerson")
-  LegacyPerson     Tbl_People           @relation(fields: [LegacyPersonID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_PersonRegistryLink_LegacyPerson")
-
-  @@map("Tbl_PersonRegistryLink")
+  ID                                                         Int                     @id(map: "PK_Tbl_People01") @default(autoincrement())
+  Legal                                                      Boolean?
+  PersonCode                                                 String?                 @db.NVarChar(6)
+  PostID                                                     Int?
+  FirstName                                                  String?                 @db.NVarChar(150)
+  LastName                                                   String?                 @db.NVarChar(150)
+  NationalCode                                               String?                 @db.NVarChar(11)
+  PhoneNumber                                                String?                 @db.NVarChar(150)
+  EmailAddress                                               String?                 @db.NVarChar(50)
+  Profession                                                 String?                 @db.NVarChar(150)
+  CompanyName                                                String?                 @db.NVarChar(150)
+  CompanyEconomicCode                                        String?                 @db.NVarChar(50)
+  CompanyRegistrationCode                                    String?                 @db.NVarChar(50)
+  Tbl_GraftingOperation                                      Tbl_GraftingOperation[]
+  Tbl_GraftWorkers                                           Tbl_GraftWorkers[]
+  Tbl_Greenhouses                                            Tbl_Greenhouses[]
+  Tbl_Orders_Tbl_Orders_ProjectManagerToTbl_People_Companies Tbl_Orders[]            @relation("Tbl_Orders_ProjectManagerToTbl_People_Companies")
+  Tbl_Orders_Tbl_Orders_CustomerIDToTbl_People_Companies     Tbl_Orders[]            @relation("Tbl_Orders_CustomerIDToTbl_People_Companies")
+  Tbl_PeoplePosts                                            Tbl_PeoplePosts?        @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People01_Tbl_PeoplePosts")
+  Tbl_SeedPlanting                                           Tbl_SeedPlanting[]
+  Tbl_Suppliers                                              Tbl_Suppliers[]
 }

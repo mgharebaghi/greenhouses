@@ -1,14 +1,13 @@
 "use server";
+import { personDisplayName } from "@/features/people/domain/name";
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 
 import {
   loadRegistryOptions,
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-  linkedPersonWithCodeSelect,
-  displayLinkedPerson,
-  displayLinkedPersonWithCode,
+  personNameSelect,
+  personWithCodeSelect,
+  toPersonNameDTO,
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import { getProductionOrderOptions } from "@/features/orders/server/read";
@@ -34,15 +33,12 @@ export async function getGraftingFormData(): Promise<GraftingFormData> {
         ...order,
         plantedSeedCount: plantedCounts.get(order.ID) ?? null,
       })),
-      technicians: people.map(
-        ({ id, label, nationalCode, legal, legacyId }) => ({
-          id,
-          label,
-          nationalCode,
-          legal,
-          legacyId,
-        }),
-      ),
+      technicians: people.map(({ id, label, nationalCode, legal }) => ({
+        id,
+        label,
+        nationalCode,
+        legal,
+      })),
       workers: people.filter((person) => workerIds.has(person.id)),
     };
   } catch (error) {
@@ -69,8 +65,7 @@ const operationSelect = {
 export async function getAllGraftingOperations(): Promise<GraftingListResponse> {
   try {
     await requireSession();
-    const linked = await hasPersonRegistryLink();
-    const personName = linkedPersonNameSelect(linked);
+
     const operations = await prisma.tbl_GraftingOperation.findMany({
       select: {
         ...operationSelect,
@@ -79,8 +74,8 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
             ID: true,
             OrderCode: true,
             CustomerID: true,
-            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-              select: personName,
+            Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+              select: personNameSelect,
             },
             SupplierID: true,
             ProjectManager: true,
@@ -90,17 +85,17 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
             ScionID: true,
           },
         },
-        Tbl_People: { select: personName },
+        Tbl_People_Companies: { select: personNameSelect },
         Tbl_GraftWorkers: {
           select: {
             ID: true,
             GraftingOperationID: true,
             GraftWorkerID: true,
-            Tbl_People: {
+            Tbl_People_Companies: {
               select: {
                 ID: true,
                 PersonCode: true,
-                ...linkedPersonWithCodeSelect(linked),
+                ...personWithCodeSelect,
               },
             },
           },
@@ -113,7 +108,7 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
       data: operations.map(
         ({
           Tbl_Orders: order,
-          Tbl_People: technician,
+          Tbl_People_Companies: technician,
           Tbl_GraftWorkers,
           ...operation
         }) => {
@@ -121,25 +116,22 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
           let orderCustomerName: string | null = null;
           if (order) {
             const {
-              Tbl_People_Tbl_Orders_CustomerIDToTbl_People: customer,
+              Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies:
+                customer,
               ...fields
             } = order;
-            const display = displayLinkedPerson(customer ?? null);
             orderFields = fields;
-            orderCustomerName =
-              [display?.FirstName?.trim(), display?.LastName?.trim()]
-                .filter(Boolean)
-                .join(" ") || null;
+            orderCustomerName = personDisplayName(customer) || null;
           }
           return {
             ...operation,
             order: orderFields,
             orderCustomerName,
-            technician: displayLinkedPerson(technician),
+            technician: toPersonNameDTO(technician),
             workers: Tbl_GraftWorkers.map(
-              ({ Tbl_People: person, ...worker }) => ({
+              ({ Tbl_People_Companies: person, ...worker }) => ({
                 ...worker,
-                person: displayLinkedPersonWithCode(person),
+                person: toPersonNameDTO(person),
               }),
             ),
           };

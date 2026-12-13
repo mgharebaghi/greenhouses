@@ -762,15 +762,6 @@ const graftingInput = {
 };
 
 test("grafting form lists all natural technicians and only workers with the grafting post", async () => {
-  const legacy = [
-    {
-      ID: 8,
-      FirstName: "Old",
-      LastName: "Person",
-      NationalCode: "0012345678",
-      PersonCode: "5",
-    },
-  ];
   const loader = createServerLoader({
     tbl_Orders: {
       findMany: async () => [
@@ -780,7 +771,6 @@ test("grafting form lists all natural technicians and only workers with the graf
     tbl_SeedPlanting: {
       groupBy: async () => [{ OrderID: 1, _sum: { SeedPlantingNumber: 73 } }],
     },
-    tbl_People: { findMany: async () => legacy },
     tbl_PeoplePosts: {
       findMany: async () => [
         { ID: 1, PostName: "پيونـد‌زن" },
@@ -821,7 +811,7 @@ test("grafting form lists all natural technicians and only workers with the graf
     .getGraftingFormData as () => Promise<{
     orders: { OrderCount: number; plantedSeedCount: number | null }[];
     workers: { id: number }[];
-    technicians: { id: number; legacyId: number | null; label: string }[];
+    technicians: { id: number; label: string }[];
   }>;
   const data = await getFormData();
   assert.equal(data.orders[0].OrderCount, 400);
@@ -831,17 +821,13 @@ test("grafting form lists all natural technicians and only workers with the graf
     [24, 25],
   );
   assert.deepEqual(
-    data.technicians.map(({ id, legacyId }) => [id, legacyId]),
-    [
-      [24, 8],
-      [25, null],
-      [26, null],
-    ],
+    data.technicians.map(({ id }) => id),
+    [24, 25, 26],
   );
   assert.match(data.technicians[0].label, /New Grafting/);
 });
 
-test("grafting writes resolve the new technician identity and preserve legacy worker identifiers", async () => {
+test("grafting saves direct technician and worker IDs and preserves existing assignments", async () => {
   let workers: unknown;
   let technicianId: number | undefined;
   let trays: number | undefined;
@@ -864,7 +850,6 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
         if (where.ID === 33)
           return {
             Legal: false,
-            LegacyLink: { LegacyPersonID: 3 },
             Tbl_PeoplePosts: { PostName: "پيونـد‌زن" },
           };
         assert.equal(where.ID, 22);
@@ -876,10 +861,6 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
       },
       findMany: async () => [],
     },
-    tbl_People: {
-      findMany: async () => [{ ID: 2, NationalCode: "0012345678" }],
-    },
-    personRegistryLink: { create: async () => ({}) },
     tbl_GraftingOperation: {
       findUniqueOrThrow: async () => ({
         OrderID: graftingInput.OrderID,
@@ -925,9 +906,9 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
     Workers: [{ PersonID: 33, LossPerWorker: 99 }],
   });
   assert.equal(result.status, "ok");
-  assert.equal(technicianId, 2);
+  assert.equal(technicianId, 22);
   assert.equal(trays, 4);
-  assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 3 }]);
+  assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 33 }]);
   plantedCount = 50;
   technicianId = undefined;
   workers = undefined;
@@ -937,14 +918,14 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
         ...graftingInput,
         TechnicianPersonID: 22,
         CellPerTrayNumber: 10,
-        Workers: [{ PersonID: -9 }, { PersonID: 33 }],
+        Workers: [{ PersonID: 9 }, { PersonID: 33 }],
       })
     ).status,
     "ok",
   );
-  assert.equal(technicianId, 2);
+  assert.equal(technicianId, 22);
   assert.equal(trays, 5);
-  assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 3 }]);
+  assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 33 }]);
   assert.ok(
     (await update(7, { ...graftingInput, CellPerTrayNumber: 13 })).fieldErrors
       ?.CellPerTrayNumber,
@@ -953,42 +934,20 @@ test("grafting writes resolve the new technician identity and preserve legacy wo
   assert.ok((await update(7, graftingInput)).fieldErrors?.OrderID);
 });
 
-test("new grafting technicians are linked atomically and legal or ambiguous selections never write", async () => {
-  let legal = true;
-  let legacy: { ID: number; NationalCode: string }[] = [];
+test("grafting writes reject legal, unknown-type, and missing technicians but accept a natural person directly", async () => {
+  let technician: { Legal: boolean | null } | null = { Legal: true };
   const writes: unknown[] = [];
   const tx = {
     tbl_SeedPlanting: {
       groupBy: async () => [{ OrderID: 1, _sum: { SeedPlantingNumber: 30 } }],
     },
     tbl_People_Companies: {
-      findUnique: async () => ({
-        Legal: legal,
-        PostID: 11,
-        FirstName: "New",
-        LastName: "Grafting",
-        PersonCode: "100",
-        NationalCode: "۰۰۱۲۳۴۵۶۷۸",
-        Tbl_PeoplePosts: { PostName: "مدیر پروژه" },
-      }),
-      findMany: async () => [],
-    },
-    tbl_People: {
-      findMany: async () => legacy,
-      create: async ({ data }: { data: unknown }) => {
-        writes.push(data);
-        return { ID: 51 };
-      },
+      findUnique: async () => technician,
     },
     tbl_GraftingOperation: {
       create: async ({ data }: { data: { GraftingTechnicianID: number } }) => {
         writes.push(data.GraftingTechnicianID);
         return { ID: 7 };
-      },
-    },
-    personRegistryLink: {
-      create: async ({ data }: { data: unknown }) => {
-        writes.push(data);
       },
     },
   };
@@ -1005,26 +964,14 @@ test("new grafting technicians are linked atomically and legal or ambiguous sele
     .createGraftingOperation as Action;
   const input = { ...graftingInput, TechnicianPersonID: 12 };
   assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
-  legal = false;
-  legacy = [
-    { ID: 4, NationalCode: "0012345678" },
-    { ID: 12, NationalCode: "۰۰۱۲۳۴۵۶۷۸" },
-  ];
+  technician = { Legal: null };
+  assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
+  technician = null;
   assert.ok((await create(input)).fieldErrors?.TechnicianPersonID);
   assert.deepEqual(writes, []);
-  legacy = [];
+  technician = { Legal: false };
   assert.equal((await create(input)).status, "ok");
-  assert.deepEqual(writes, [
-    {
-      NationalCode: "0012345678",
-      FirstName: "New",
-      LastName: "Grafting",
-      PersonCode: "100",
-      PostID: 11,
-    },
-    { RegistryPersonID: 12, LegacyPersonID: 51 },
-    51,
-  ]);
+  assert.deepEqual(writes, [12]);
 });
 
 test("grafting rejects an out-of-role new worker at save time in both create and edit", async () => {
@@ -1034,7 +981,6 @@ test("grafting rejects an out-of-role new worker at save time in both create and
       findUnique: async () => ({
         Legal: false,
         Tbl_PeoplePosts: { PostName: "مدیر پروژه" },
-        LegacyLink: { LegacyPersonID: 17 },
       }),
     },
     tbl_GraftingOperation: {
@@ -1070,10 +1016,15 @@ test("grafting rejects an out-of-role new worker at save time in both create and
   };
   assert.ok((await create(input)).fieldErrors?.["Workers.0.PersonID"]);
   assert.ok((await update(7, input)).fieldErrors?.["Workers.0.PersonID"]);
+  assert.ok(
+    (await update(7, { ...input, Workers: [{ PersonID: -26 }] })).fieldErrors?.[
+      "Workers.0.PersonID"
+    ],
+  );
   assert.equal(writes, 0);
 });
 
-test("editing operational fields preserves a historical technician when no replacement was selected", async () => {
+test("grafting edits preserve existing technician and worker assignments when omitted", async () => {
   const saved = { OrderID: graftingInput.OrderID, GraftingTechnicianID: 16 };
   let written: unknown;
   const loader = createServerLoader({
@@ -1090,7 +1041,13 @@ test("editing operational fields preserves a historical technician when no repla
             written = data;
           },
         },
-        tbl_GraftWorkers: { findMany: async () => [] },
+        tbl_GraftWorkers: {
+          findMany: async () => [{ GraftWorkerID: 99 }],
+          deleteMany: async () =>
+            assert.fail("omitted workers must not be removed"),
+          createMany: async () =>
+            assert.fail("omitted workers must not be recreated"),
+        },
       }),
   });
   const update = loader.load("@/features/grafting/server/update")
@@ -1215,6 +1172,8 @@ test("production read contracts keep displayed relations and exclude unrelated c
     LastName: "Person",
     PersonCode: "000014",
     NationalCode: "1111111111",
+    Legal: false,
+    CompanyName: null,
     PhoneNumber: "mock-phone",
     EmailAddress: "mock-email",
   };
@@ -1244,9 +1203,9 @@ test("production read contracts keep displayed relations and exclude unrelated c
               OrderCode: "O-2",
               QRCode: new Uint8Array([1]),
             },
-            Tbl_People: person,
+            Tbl_People_Companies: person,
             Tbl_GraftWorkers: [
-              { ID: 3, GraftWorkerID: 14, Tbl_People: person },
+              { ID: 3, GraftWorkerID: 14, Tbl_People_Companies: person },
             ],
           },
           select,
@@ -1260,7 +1219,7 @@ test("production read contracts keep displayed relations and exclude unrelated c
             ID: 4,
             SeedType: false,
             PlantingDate: new Date("2026-07-01"),
-            Tbl_People: person,
+            Tbl_People_Companies: person,
             Tbl_Greenhouses: { GreenhouseName: "GH" },
             Tbl_Orders: {
               OrderCode: "O-2",
@@ -1312,7 +1271,7 @@ test("production read contracts keep displayed relations and exclude unrelated c
   assert.doesNotMatch(JSON.stringify(planting), /NationalCode/);
 });
 
-test("production order options use the linked customer name and expose only selection data", async () => {
+test("production order options use the direct company name and expose only selection data", async () => {
   const loader = createServerLoader({
     tbl_Orders: {
       findMany: async ({ select }: { select: Record<string, unknown> }) => {
@@ -1326,11 +1285,11 @@ test("production order options use the linked customer name and expose only sele
             OrderCode: "TEST",
             OrderDate: new Date("2026-12-01"),
             OrderCount: 0,
-            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-              FirstName: "Legacy",
-              RegistryLink: {
-                RegistryPerson: { Legal: true, CompanyName: "شرکت نمونه" },
-              },
+            Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+              Legal: true,
+              CompanyName: " شرکت نمونه ",
+              FirstName: "Contact",
+              LastName: "Person",
             },
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: {
               Tbl_plantVariety: {
@@ -1363,7 +1322,8 @@ test("production order options use the linked customer name and expose only sele
 });
 
 test("public order reads without a session, with a narrower projection than private details", async () => {
-  const personKey = "Tbl_People_Tbl_Orders_CustomerIDToTbl_People";
+  const personKey =
+    "Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies";
   const selectedNames: string[][] = [];
   const database = {
     tbl_Orders: {
@@ -1378,7 +1338,14 @@ test("public order reads without a session, with a narrower projection than priv
           ID: 2,
           OrderCode: "O-2",
           [personKey]: Object.fromEntries(
-            names.map((key) => [key, key === "RegistryLink" ? null : "value"]),
+            names.map((key) => [
+              key,
+              key === "Legal"
+                ? true
+                : key === "CompanyName"
+                  ? " Company "
+                  : "value",
+            ]),
           ),
         };
       },
@@ -1393,10 +1360,17 @@ test("public order reads without a session, with a narrower projection than priv
   const publicOrder = await publicRead(2);
   const privateOrder = await privateRead(2);
   assert.deepEqual(selectedNames, [
-    ["FirstName", "LastName", "RegistryLink"],
-    ["FirstName", "LastName", "RegistryLink", "NationalCode"],
+    ["Legal", "CompanyName", "FirstName", "LastName"],
+    ["Legal", "CompanyName", "FirstName", "LastName", "NationalCode"],
   ]);
-  assert.doesNotMatch(JSON.stringify(publicOrder), /NationalCode|Tbl_/);
+  assert.deepEqual(publicOrder && Reflect.get(publicOrder, "customer"), {
+    FirstName: "Company",
+    LastName: "",
+  });
+  assert.doesNotMatch(
+    JSON.stringify(publicOrder),
+    /NationalCode|Tbl_|Legal|CompanyName|PhoneNumber|EmailAddress/,
+  );
   assert.match(JSON.stringify(privateOrder), /NationalCode/);
 });
 
@@ -1409,7 +1383,6 @@ test("order and greenhouse person options include companies where the role permi
       LastName: "Person",
       PersonCode: "1",
       NationalCode: "0012345678",
-      LegacyLink: { LegacyPersonID: 9 },
     },
     {
       ID: 52,
@@ -1417,7 +1390,6 @@ test("order and greenhouse person options include companies where the role permi
       CompanyName: "Company",
       PersonCode: "2",
       NationalCode: "12345678901",
-      LegacyLink: null,
     },
   ];
   const loader = createServerLoader({
@@ -1427,7 +1399,6 @@ test("order and greenhouse person options include companies where the role permi
         return registry;
       },
     },
-    tbl_People: { findMany: async () => [] },
   });
   const people = loader.load("@/features/people/actions");
   const orderOptions = await (
@@ -1450,14 +1421,12 @@ test("order and greenhouse person options include companies where the role permi
   assert.deepEqual(owners, [
     {
       id: 51,
-      legacyId: 9,
       label: "Natural Person",
       legal: false,
       nationalCode: "0012345678",
     },
     {
       id: 52,
-      legacyId: null,
       label: "Company",
       legal: true,
       nationalCode: "12345678901",
@@ -1465,7 +1434,7 @@ test("order and greenhouse person options include companies where the role permi
   ]);
 });
 
-test("orders preserve legal customer identifiers through the registry link and reject legal managers", async () => {
+test("orders write direct IDs, keep SupplierID separate, and reject legal managers", async () => {
   const company = {
     Legal: true,
     CompanyName: "Company",
@@ -1474,13 +1443,10 @@ test("orders preserve legal customer identifiers through the registry link and r
     PostID: 13,
     LegacyLink: null,
   };
-  let link: { RegistryPersonID: number; LegacyPersonID: number } | undefined;
   const writes: unknown[] = [];
   let lastNumber: number | null = 1;
   const readNumber = async (sql: TemplateStringsArray) => {
     const query = sql.join("");
-    if (query.includes("OBJECT_ID") && query.includes("Tbl_PersonRegistryLink"))
-      return [{ available: 1 }];
     assert.ok(query.includes("FROM [dbo].[Tbl_Orders]"));
     assert.ok(query.includes("UPDLOCK, HOLDLOCK"));
     assert.ok(!/INSERT|UPDATE |DELETE/.test(query));
@@ -1490,20 +1456,7 @@ test("orders preserve legal customer identifiers through the registry link and r
     $queryRaw: readNumber,
     tbl_People_Companies: {
       findUnique: async ({ where }: { where: { ID: number } }) =>
-        where.ID === 52
-          ? { ...company, LegacyLink: link }
-          : { Legal: false, LegacyLink: { LegacyPersonID: 9 } },
-    },
-    tbl_People: {
-      create: async ({ data }: { data: unknown }) => {
-        writes.push(data);
-        return { ID: 7 };
-      },
-    },
-    personRegistryLink: {
-      create: async ({ data }: { data: typeof link }) => {
-        link = data;
-      },
+        where.ID === 52 ? company : { Legal: false },
     },
     tbl_Orders: {
       create: async ({ data }: { data: { OrderCode: string } }) => {
@@ -1558,42 +1511,35 @@ test("orders preserve legal customer identifiers through the registry link and r
   );
   assert.deepEqual(writes, []);
   assert.equal((await create(input)).status, "ok");
-  assert.deepEqual(link, { RegistryPersonID: 52, LegacyPersonID: 7 });
-  assert.deepEqual(writes[0], {
-    FirstName: "Company",
-    LastName: null,
-    NationalCode: null,
-    PersonCode: "2",
-    PostID: 13,
-  });
-  assert.equal((writes[1] as { CustomerID: number }).CustomerID, 7);
-  assert.equal((writes[1] as { ProjectManager: number }).ProjectManager, 9);
-  assert.equal((writes[1] as { OrderCode: string }).OrderCode, "O-0002");
+  assert.equal((writes[0] as { CustomerID: number }).CustomerID, 52);
+  assert.equal((writes[0] as { ProjectManager: number }).ProjectManager, 51);
+  assert.equal((writes[0] as { SupplierID: number }).SupplierID, 36);
+  assert.equal((writes[0] as { OrderCode: string }).OrderCode, "O-0002");
   assert.equal(await preview(), "O-0003");
   lastNumber = 9999; // An order committed while the form was open.
   assert.equal((await create({ ...input, OrderCode: "forged" })).status, "ok");
-  assert.equal((writes[2] as { OrderCode: string }).OrderCode, "O-10000");
+  assert.equal((writes[1] as { OrderCode: string }).OrderCode, "O-10000");
   assert.equal(await preview(), "O-10001");
   lastNumber = 99_999_998;
   assert.equal(await preview(), "O-99999999");
   lastNumber = 99_999_999;
   assert.equal(await preview(), null);
-  assert.equal(writes.length, 3);
+  assert.equal(writes.length, 2);
   assert.equal((await update(2, { ...input, SupplierID: 36 })).status, "ok");
-  const edited = writes[3] as {
+  const edited = writes[2] as {
     CustomerID: number;
     ProjectManager: number;
     SupplierID: number;
   };
-  assert.equal(edited.CustomerID, 7);
-  assert.equal(edited.ProjectManager, 9);
+  assert.equal(edited.CustomerID, 52);
+  assert.equal(edited.ProjectManager, 51);
   assert.equal(edited.SupplierID, 36);
   assert.equal(Object.hasOwn(edited, "OrderCode"), false);
   assert.ok(
     (await update(2, { ...input, ManagerPersonID: 52 })).fieldErrors
       ?.ManagerPersonID,
   );
-  assert.equal(writes.length, 4);
+  assert.equal(writes.length, 3);
 });
 
 test("order create and edit reject missing or malformed required fields before writes", async () => {
@@ -1680,9 +1626,7 @@ test("seed planting create and edit assign a natural technician by registry ID",
   const tx = {
     tbl_People_Companies: {
       findUnique: async ({ where }: { where: { ID: number } }) =>
-        where.ID === 44
-          ? { Legal: true }
-          : { Legal: false, LegacyLink: { LegacyPersonID: where.ID - 40 } },
+        where.ID === 44 ? { Legal: true } : { Legal: false },
     },
     tbl_SeedPlanting: {
       findUniqueOrThrow: async () => ({ OrderID: 1, CellPerTrayNumber: 100 }),
@@ -1748,10 +1692,10 @@ test("seed planting create and edit assign a natural technician by registry ID",
   assert.deepEqual(
     writes.map(({ TechnicianID, TrayNumber }) => [TechnicianID, TrayNumber]),
     [
-      [1, 3],
-      [2, 3],
-      [2, 2],
-      [2, 0],
+      [41, 3],
+      [42, 3],
+      [42, 2],
+      [42, 0],
     ],
   );
 });

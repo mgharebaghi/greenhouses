@@ -104,18 +104,6 @@ export default function SeedPlantingFormModal({
       setGreenhouses(
         greenhousesData.map((g) => ({ label: g.GreenhouseName, value: g.ID })),
       );
-
-      if (
-        record?.TechnicianID != null &&
-        !form.isFieldTouched("TechnicianPersonID")
-      ) {
-        form.setFieldValue(
-          "TechnicianPersonID",
-          techniciansData.find(
-            (person) => person.legacyId === record.TechnicianID,
-          )?.id,
-        );
-      }
     };
 
     setMounted(true);
@@ -126,11 +114,10 @@ export default function SeedPlantingFormModal({
         // Populate form
         form.setFieldsValue({
           ...record,
-          TechnicianPersonID: undefined,
+          TechnicianPersonID: record.TechnicianID ?? undefined,
           PlantingDate: record.PlantingDate ?? null,
           GerminationDate: record.GerminationDate ?? null,
         });
-        form.setFields([{ name: "TechnicianPersonID", touched: false }]);
         setSeedType(record.SeedType ?? null);
       } else {
         form.resetFields();

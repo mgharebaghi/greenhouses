@@ -240,9 +240,14 @@ Provider: **SQL Server**. Schema was introspected from an existing database; tab
 
 ```mermaid
 erDiagram
-    Tbl_People ||--o{ Tbl_Orders : customer
-    Tbl_People ||--o{ Tbl_Orders : project_manager
-    Tbl_suppliers ||--o{ Tbl_Orders : supplier
+    Tbl_People_Companies ||--o{ Tbl_Orders : customer
+    Tbl_People_Companies ||--o{ Tbl_Orders : project_manager
+    Tbl_Suppliers ||--o{ Tbl_Orders : supplier
+    Tbl_People_Companies ||--o{ Tbl_Suppliers : supplier_identity
+    Tbl_People_Companies ||--o{ Tbl_Greenhouses : owner
+    Tbl_People_Companies ||--o{ Tbl_SeedPlanting : technician
+    Tbl_People_Companies ||--o{ Tbl_GraftingOperation : technician
+    Tbl_People_Companies ||--o{ Tbl_GraftWorkers : worker
     Tbl_SeedPackage ||--o{ Tbl_Orders : rootstock
     Tbl_SeedPackage ||--o{ Tbl_Orders : scion
     Tbl_Orders ||--o{ Tbl_SeedPlanting : order
@@ -260,9 +265,9 @@ erDiagram
 
 | Prisma Model                | Role                                                    |
 | --------------------------- | ------------------------------------------------------- |
-| `Tbl_People`                | People (customer, project manager, technician, workers) |
+| `Tbl_People_Companies`      | Operational people registry (individuals and companies) |
 | `Tbl_PeoplePosts`           | Job posts / titles                                      |
-| `Tbl_suppliers`             | Suppliers                                               |
+| `Tbl_Suppliers`             | Suppliers                                               |
 | `Tbl_Greenhouses`           | Greenhouses (owner → People)                            |
 | `Tbl_Plants`                | Plant species                                           |
 | `Tbl_PlantVariety`          | Varieties / cultivars                                   |
@@ -279,6 +284,16 @@ erDiagram
 | `Tbl_NurseryRoom`           | Master data for room/environment parameters             |
 | `Tbl_SeedlingPlanting`      | **In schema only — no UI**                              |
 | `Users` / `Session`         | Application authentication                              |
+
+### Unified people registry
+
+`Tbl_People_Companies.ID` is the direct reference for order customers and project managers, greenhouse owners, planting and grafting technicians, and grafting workers. Customers and owners may be individuals or companies; new managers and technicians must be individuals, and newly assigned workers must also have the grafting post. Existing worker assignments are not silently removed on unrelated edits. `SupplierID` continues to refer to `Tbl_Suppliers.ID`, not a person ID.
+
+The retired people table and legacy crosswalk are absent from the final Prisma schema and the migrated test database. Operational foreign keys reject deleting referenced people. Existing name-only warehouse fields remain text snapshots. The public order QR projection exposes display names, not national codes or registry internals.
+
+Before deployment, verify that the destination has the six migrated foreign keys pointing to the unified registry and that persisted references were remapped. Generating Prisma Client or applying old migration files does not perform the data cutover. Never run schema synchronization commands against production as a substitute for that verification.
+
+See the [manual cutover checklist (Persian)](./PEOPLE-REGISTRY-CUTOVER.fa.md) for the post-cutover database expectations, deployment checks, and current public QR data policy.
 
 ### Important `Tbl_Orders` Fields
 
@@ -317,24 +332,24 @@ erDiagram
 
 ### Dashboard — Route to Feature Mapping
 
-| Route                             | Feature folder              | Notes                                |
-| --------------------------------- | --------------------------- | ------------------------------------ |
-| `/dashboard`                      | —                           | `DashboardContent` welcome screen    |
-| `/dashboard/people`               | `features/people`           | UI label: people; table `Tbl_People` |
-| `/dashboard/suppliers`            | `features/suppliers`        |                                      |
-| `/dashboard/greenhouse`           | `features/greenhouses`      |                                      |
-| `/dashboard/plants`               | `features/plants`           |                                      |
-| `/dashboard/plantvarities`        | `features/plant-varieties`  |                                      |
-| `/dashboard/growthstages`         | `features/growth-stages`    |                                      |
-| `/dashboard/warehouses`           | `features/warehouses`       |                                      |
-| `/dashboard/nursery-rooms`        | `features/nursery-rooms`    | Environment master data              |
-| `/dashboard/seed-package`         | `features/seed-packages`    | Includes print modal                 |
-| `/dashboard/seed-warehousing`     | `features/seed-warehousing` |                                      |
-| `/dashboard/orders`               | `features/orders`           | Includes `OrdersQRModal`             |
-| `/dashboard/seed-planting`        | `features/seed-planting`    |                                      |
-| `/dashboard/start-seedling-cycle` | `features/seedling-cycles`  |                                      |
-| `/dashboard/grafting`             | `features/grafting`         | Includes `WorkerQRModal`             |
-| `/dashboard/recoveryRoom`         | `features/recovery-rooms`   | Recovery per graft operation         |
+| Route                             | Feature folder              | Notes                                          |
+| --------------------------------- | --------------------------- | ---------------------------------------------- |
+| `/dashboard`                      | —                           | `DashboardContent` welcome screen              |
+| `/dashboard/people`               | `features/people`           | UI label: people; table `Tbl_People_Companies` |
+| `/dashboard/suppliers`            | `features/suppliers`        |                                                |
+| `/dashboard/greenhouse`           | `features/greenhouses`      |                                                |
+| `/dashboard/plants`               | `features/plants`           |                                                |
+| `/dashboard/plantvarities`        | `features/plant-varieties`  |                                                |
+| `/dashboard/growthstages`         | `features/growth-stages`    |                                                |
+| `/dashboard/warehouses`           | `features/warehouses`       |                                                |
+| `/dashboard/nursery-rooms`        | `features/nursery-rooms`    | Environment master data                        |
+| `/dashboard/seed-package`         | `features/seed-packages`    | Includes print modal                           |
+| `/dashboard/seed-warehousing`     | `features/seed-warehousing` |                                                |
+| `/dashboard/orders`               | `features/orders`           | Includes `OrdersQRModal`                       |
+| `/dashboard/seed-planting`        | `features/seed-planting`    |                                                |
+| `/dashboard/start-seedling-cycle` | `features/seedling-cycles`  |                                                |
+| `/dashboard/grafting`             | `features/grafting`         | Includes `WorkerQRModal`                       |
+| `/dashboard/recoveryRoom`         | `features/recovery-rooms`   | Recovery per graft operation                   |
 
 Side menu: `shared/components/Menu.tsx`
 

@@ -8,7 +8,7 @@ import {
 } from "@/shared/validation/input";
 import { orderUpdateSchema } from "../schema";
 
-import { resolveRegistryReference } from "@/features/people/server/registry";
+import { requirePersonId } from "@/features/people/server/registry";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 
@@ -38,14 +38,14 @@ export async function updateOrder(id: number, input: unknown) {
       const CustomerID =
         data.CustomerPersonID === undefined
           ? undefined
-          : await resolveRegistryReference(tx, data.CustomerPersonID, {
+          : await requirePersonId(tx, data.CustomerPersonID, {
               kind: "both",
               field: "CustomerPersonID",
             });
       const ProjectManager =
         data.ManagerPersonID === undefined
           ? undefined
-          : await resolveRegistryReference(tx, data.ManagerPersonID, {
+          : await requirePersonId(tx, data.ManagerPersonID, {
               kind: "natural",
               field: "ManagerPersonID",
             });

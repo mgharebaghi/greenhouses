@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@/app/generated/prisma";
 import {
   naturalPersonWhere,
-  resolveRegistryReference,
+  requirePersonId,
 } from "@/features/people/server/registry";
 import { InputValidationError } from "@/shared/validation/input";
 
@@ -38,19 +38,14 @@ export async function resolveWorkerIds(
 ) {
   const result = new Set<number>();
   for (const [index, worker] of workers.entries()) {
-    // Negative values are historical references carried by the edit form only.
     const field = "Workers." + index + ".PersonID";
-    const id =
-      worker.PersonID > 0
-        ? await resolveRegistryReference(tx, worker.PersonID, {
-            kind: "natural",
-            field,
-            acceptsPost: isGraftingPost,
-          })
-        : -worker.PersonID;
-    if (worker.PersonID < 0 && !savedIds.includes(id)) {
-      throw new InputValidationError({
-        [field]: ["پیوندزن را از فهرست پیوندزن‌ها انتخاب کنید."],
+    const id = worker.PersonID;
+    // Keep existing assignments if a person's role changed after the operation.
+    if (!savedIds.includes(id)) {
+      await requirePersonId(tx, id, {
+        kind: "natural",
+        field,
+        acceptsPost: isGraftingPost,
       });
     }
     if (result.has(id))

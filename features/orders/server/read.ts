@@ -1,4 +1,5 @@
 "use server";
+import { personDisplayName } from "@/features/people/domain/name";
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import {
@@ -7,11 +8,7 @@ import {
   serializeOrder,
 } from "./queries";
 
-import {
-  displayLinkedPerson,
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-} from "@/features/people/server/registry";
+import { personNameSelect } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import type { ProductionOrderOption } from "../types/options";
 import { queryOrderProductionHistory } from "./production-history";
@@ -46,15 +43,15 @@ export async function getProductionOrderOptions(): Promise<
 > {
   try {
     await requireSession();
-    const linked = await hasPersonRegistryLink();
+
     const orders = await prisma.tbl_Orders.findMany({
       select: {
         ID: true,
         OrderCode: true,
         OrderCount: true,
         OrderDate: true,
-        Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-          select: linkedPersonNameSelect(linked),
+        Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+          select: personNameSelect,
         },
         Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage:
           orderOptionPackage,
@@ -65,21 +62,18 @@ export async function getProductionOrderOptions(): Promise<
     return orders.map(
       ({
         OrderDate,
-        Tbl_People_Tbl_Orders_CustomerIDToTbl_People,
+        Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies,
         Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
         Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
         ...fields
       }) => {
-        const customer = displayLinkedPerson(
-          Tbl_People_Tbl_Orders_CustomerIDToTbl_People,
+        const customer = personDisplayName(
+          Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies,
         );
         return {
           ...fields,
           OrderDate: OrderDate?.toISOString() ?? null,
-          customerName:
-            [customer?.FirstName?.trim(), customer?.LastName?.trim()]
-              .filter(Boolean)
-              .join(" ") || null,
+          customerName: customer || null,
           rootstockVariety: optionVariety(rootstock),
           scionVariety: optionVariety(scion),
         };
@@ -94,7 +88,7 @@ export async function getAllOrders() {
   try {
     await requireSession();
     const orders = await prisma.tbl_Orders.findMany({
-      select: orderSelection(await hasPersonRegistryLink()),
+      select: orderSelection,
       orderBy: {
         ID: "desc",
       },

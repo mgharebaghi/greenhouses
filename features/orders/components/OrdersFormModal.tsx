@@ -127,28 +127,6 @@ export default function OrdersFormModal({
       if (!isCurrent()) return;
       setCustomers(people.customers);
       setManagers(people.managers);
-      if (
-        data?.CustomerID != null &&
-        !form.isFieldTouched("CustomerPersonID")
-      ) {
-        form.setFieldValue(
-          "CustomerPersonID",
-          people.customers.find((person) => person.legacyId === data.CustomerID)
-            ?.id,
-        );
-      }
-      if (
-        data?.ProjectManager != null &&
-        !form.isFieldTouched("ManagerPersonID")
-      ) {
-        form.setFieldValue(
-          "ManagerPersonID",
-          people.managers.find(
-            (person) => person.legacyId === data.ProjectManager,
-          )?.id,
-        );
-      }
-
       setSuppliers(suppliersData);
 
       if (seedsData) {
@@ -163,23 +141,14 @@ export default function OrdersFormModal({
       if (isEditMode && data) {
         // Populate form
         form.setFieldsValue({
-          CustomerPersonID: undefined,
-          ManagerPersonID: undefined,
+          CustomerPersonID: data.CustomerID ?? undefined,
+          ManagerPersonID: data.ProjectManager ?? undefined,
           SupplierID: data.SupplierID,
           OrderCount: data.OrderCount,
           OrderDate: data.OrderDate ?? null,
           RootstockID: data.RootstockID,
           ScionID: data.ScionID,
         });
-        form.setFields([
-          { name: "CustomerPersonID", touched: false },
-          { name: "ManagerPersonID", touched: false },
-        ]);
-
-        // Set initial extra info for edit mode
-        // Note: We need the lists to be loaded to find the matching codes.
-        // Since fetchOptions is async, we doing it here might be too early if relying on 'people' state.
-        // However, we can use the 'data' prop if it has relations populated.
 
         if (data.customer) {
           setSelectedCustomer(data.customer.NationalCode);

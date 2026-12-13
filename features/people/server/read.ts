@@ -4,7 +4,7 @@ import { requireSession } from "@/server/auth/require-session";
 
 import { prisma } from "@/server/db/prisma";
 import { loadRegistryOptions, naturalNameOptions } from "./registry";
-import type { PersonOption } from "../types/options";
+import type { PersonChoice } from "../types/options";
 import { z } from "zod";
 import { peopleReadDTO, personReadSelection } from "./read-dto";
 import { PersonActionResponse, PersonPostResponse } from "../types";
@@ -71,7 +71,7 @@ export async function getLastPersonCode(): Promise<string> {
   }
 }
 
-export async function getGreenhouseOwnerOptions(): Promise<PersonOption[]> {
+export async function getGreenhouseOwnerOptions(): Promise<PersonChoice[]> {
   try {
     await requireSession();
     return await loadRegistryOptions(prisma, "both");
@@ -81,8 +81,8 @@ export async function getGreenhouseOwnerOptions(): Promise<PersonOption[]> {
 }
 
 export async function getOrderPersonOptions(): Promise<{
-  customers: PersonOption[];
-  managers: PersonOption[];
+  customers: PersonChoice[];
+  managers: PersonChoice[];
 }> {
   try {
     await requireSession();

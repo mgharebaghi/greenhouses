@@ -4,7 +4,7 @@ import { requireSession } from "@/server/auth/require-session";
 import { parseInput } from "@/shared/validation/input";
 import { orderInputSchema } from "../schema";
 
-import { resolveRegistryReference } from "@/features/people/server/registry";
+import { requirePersonId } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
@@ -27,22 +27,14 @@ export async function createOrder(input: unknown): Promise<OrderCreateRes> {
     await requireSession();
     const data = parseInput(orderInputSchema, input);
     const order = await serializableTransaction(async (tx) => {
-      const CustomerID = await resolveRegistryReference(
-        tx,
-        data.CustomerPersonID,
-        {
-          kind: "both",
-          field: "CustomerPersonID",
-        },
-      );
-      const ProjectManager = await resolveRegistryReference(
-        tx,
-        data.ManagerPersonID,
-        {
-          kind: "natural",
-          field: "ManagerPersonID",
-        },
-      );
+      const CustomerID = await requirePersonId(tx, data.CustomerPersonID, {
+        kind: "both",
+        field: "CustomerPersonID",
+      });
+      const ProjectManager = await requirePersonId(tx, data.ManagerPersonID, {
+        kind: "natural",
+        field: "ManagerPersonID",
+      });
       const OrderCode = await nextOrderCode(tx);
       return tx.tbl_Orders.create({
         data: {

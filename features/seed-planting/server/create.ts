@@ -5,7 +5,7 @@ import { parseInput } from "@/shared/validation/input";
 import { seedPlantingInputSchema } from "../schema";
 import { seedPlantingWriteValues } from "./planting-values";
 
-import { resolveRegistryReference } from "@/features/people/server/registry";
+import { requirePersonId } from "@/features/people/server/registry";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 
@@ -19,7 +19,7 @@ export async function createSeedPlanting(input: unknown) {
       const TechnicianID =
         data.TechnicianPersonID == null
           ? data.TechnicianPersonID
-          : await resolveRegistryReference(tx, data.TechnicianPersonID, {
+          : await requirePersonId(tx, data.TechnicianPersonID, {
               kind: "natural",
               field: "TechnicianPersonID",
             });

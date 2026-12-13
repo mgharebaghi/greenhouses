@@ -149,13 +149,7 @@ export default function GraftingFormModal({
   const [validationAttempted, setValidationAttempted] = useState(false);
 
   const isEdit = !!initialData;
-  const legacyTechnicianId = initialData?.GraftingTechnicianID;
-  const initialTechnicianId =
-    legacyTechnicianId == null
-      ? undefined
-      : formData.technicians.find(
-          (person) => person.legacyId === legacyTechnicianId,
-        )?.id;
+  const initialTechnicianId = initialData?.GraftingTechnicianID ?? undefined;
   const previousTechnician = initialData?.technician;
   const previousTechnicianName = [
     previousTechnician?.FirstName,
@@ -166,7 +160,7 @@ export default function GraftingFormModal({
 
   const methods = useForm<GraftingFormValues>({
     resolver:
-      legacyTechnicianId == null
+      initialTechnicianId == null
         ? resolveGraftingWithTechnician
         : resolveGrafting,
     mode: "onChange",
@@ -195,15 +189,9 @@ export default function GraftingFormModal({
       setValidationAttempted(false);
       if (initialData) {
         // Populate for edit
-        // We need to map initialData to form structure, especially Workers
-        const workers = initialData.workers.flatMap((worker) => {
-          const legacyId = worker.GraftWorkerID ?? worker.person?.ID;
-          if (legacyId == null) return [];
-          const registry = formData.workers.find(
-            (person) => person.legacyId === legacyId,
-          );
-          return [{ PersonID: registry?.id ?? -legacyId }];
-        });
+        const workers = initialData.workers.flatMap(({ GraftWorkerID }) =>
+          GraftWorkerID == null ? [] : [{ PersonID: GraftWorkerID }],
+        );
 
         reset({
           OrderID: initialData.OrderID ?? undefined,
@@ -225,7 +213,7 @@ export default function GraftingFormModal({
         });
       }
     }
-  }, [open, initialData, initialTechnicianId, formData.workers, reset]);
+  }, [open, initialData, initialTechnicianId, reset]);
 
   // Auto-sync GraftingDate with ColdRoomExitDate if unset
   const coldRoomExitDate = watch("ColdRoomExitDate");

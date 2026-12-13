@@ -2,11 +2,9 @@ import { readError } from "@/server/actions/errors";
 import type { Prisma } from "@/app/generated/prisma";
 import { decimalToNumber } from "@/server/db/serialize";
 import {
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-  displayLinkedPerson,
-  displayLinkedPersonWithCode,
-  linkedPersonWithCodeSelect,
+  personNameSelect,
+  toPersonNameDTO,
+  personWithCodeSelect,
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import {
@@ -65,31 +63,30 @@ const packageSelection = {
   },
 } as const;
 
-export const orderSelection = (linked: boolean) =>
-  ({
-    ID: true,
-    OrderCode: true,
-    CustomerID: true,
-    SupplierID: true,
-    ProjectManager: true,
-    OrderDate: true,
-    OrderCount: true,
-    RootstockID: true,
-    ScionID: true,
-    Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-      select: linkedPersonWithCodeSelect(linked),
-    },
-    Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: {
-      select: linkedPersonWithCodeSelect(linked),
-    },
-    Tbl_suppliers: {
-      select: { ...supplierIdentitySelect, LicenseNumber: true },
-    },
-    Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: packageSelection,
-    Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: packageSelection,
-  }) satisfies Prisma.Tbl_OrdersSelect;
+export const orderSelection = {
+  ID: true,
+  OrderCode: true,
+  CustomerID: true,
+  SupplierID: true,
+  ProjectManager: true,
+  OrderDate: true,
+  OrderCount: true,
+  RootstockID: true,
+  ScionID: true,
+  Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+    select: personWithCodeSelect,
+  },
+  Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies: {
+    select: personWithCodeSelect,
+  },
+  Tbl_suppliers: {
+    select: { ...supplierIdentitySelect, LicenseNumber: true },
+  },
+  Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: packageSelection,
+  Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: packageSelection,
+} satisfies Prisma.Tbl_OrdersSelect;
 type QueryRecord = Prisma.Tbl_OrdersGetPayload<{
-  select: ReturnType<typeof orderSelection>;
+  select: typeof orderSelection;
 }>;
 const serializeSeedPackage = (
   pkg: QueryRecord["Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage"],
@@ -120,8 +117,9 @@ function serializeVariety(
   };
 }
 const serializeOrder = ({
-  Tbl_People_Tbl_Orders_CustomerIDToTbl_People: customer,
-  Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: projectManager,
+  Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: customer,
+  Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies:
+    projectManager,
   Tbl_suppliers,
   Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
   Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
@@ -129,8 +127,8 @@ const serializeOrder = ({
 }: QueryRecord): OrderDetails => {
   return {
     ...order,
-    customer: displayLinkedPersonWithCode(customer),
-    projectManager: displayLinkedPersonWithCode(projectManager),
+    customer: toPersonNameDTO(customer),
+    projectManager: toPersonNameDTO(projectManager),
     supplier: Tbl_suppliers ? serializeSupplier(Tbl_suppliers) : null,
     rootstockPackage: serializeSeedPackage(rootstock),
     scionPackage: serializeSeedPackage(scion),
@@ -142,7 +140,7 @@ export async function getOrderById(id: number) {
   try {
     const order = await prisma.tbl_Orders.findUnique({
       where: { ID: id },
-      select: orderSelection(await hasPersonRegistryLink()),
+      select: orderSelection,
     });
     if (!order) return null;
     return serializeOrder(order);
@@ -164,7 +162,7 @@ export async function getPublicOrderById(id: number) {
 
   try {
     const publicName = {
-      select: linkedPersonNameSelect(await hasPersonRegistryLink()),
+      select: personNameSelect,
     };
     const order = await prisma.tbl_Orders.findUnique({
       where: { ID: id },
@@ -173,8 +171,10 @@ export async function getPublicOrderById(id: number) {
         OrderCode: true,
         OrderCount: true,
         OrderDate: true,
-        Tbl_People_Tbl_Orders_CustomerIDToTbl_People: publicName,
-        Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: publicName,
+        Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies:
+          publicName,
+        Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies:
+          publicName,
         Tbl_suppliers: {
           select: { ...supplierIdentitySelect, LicenseNumber: true },
         },
@@ -184,8 +184,10 @@ export async function getPublicOrderById(id: number) {
     });
     if (!order) return null;
     const {
-      Tbl_People_Tbl_Orders_CustomerIDToTbl_People: customer,
-      Tbl_People_Tbl_Orders_ProjectManagerToTbl_People: projectManager,
+      Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies:
+        customer,
+      Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies:
+        projectManager,
       Tbl_suppliers: supplier,
       Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
       Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
@@ -193,8 +195,8 @@ export async function getPublicOrderById(id: number) {
     } = order;
     return {
       ...fields,
-      customer: displayLinkedPerson(customer),
-      projectManager: displayLinkedPerson(projectManager),
+      customer: toPersonNameDTO(customer),
+      projectManager: toPersonNameDTO(projectManager),
       supplier: supplier ? serializeSupplier(supplier) : null,
       rootstockPackage: mapPublicPackage(rootstock),
       scionPackage: mapPublicPackage(scion),

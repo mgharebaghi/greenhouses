@@ -43,26 +43,21 @@ export default function GraftingWorkers({
   // Watch OrderID from form for QR link
   const orderID = watch("OrderID");
 
-  const historicalPerson = (value: number) =>
-    savedWorkers.find((worker) => worker.GraftWorkerID === -value)?.person;
+  const savedPerson = (value: number) =>
+    savedWorkers.find((worker) => worker.GraftWorkerID === value)?.person;
 
   // Helper to print QR
   const handlePrint = (index: number) => {
     const workerId = watch(`Workers.${index}.PersonID`);
-    const worker =
-      workerId > 0
-        ? people.find((person) => person.id === workerId)
-        : undefined;
-    const historical = historicalPerson(workerId);
-    if ((worker || historical) && orderCode && orderID) {
+    const worker = people.find((person) => person.id === workerId);
+    const saved = savedPerson(workerId);
+    if ((worker || saved) && orderCode && orderID) {
       setSelectedWorkerForPrint({
         workerName:
           worker?.label ??
-          [historical?.FirstName, historical?.LastName]
-            .filter(Boolean)
-            .join(" "),
-        personCode: worker?.personCode || historical?.PersonCode || "---",
-        nationalCode: worker?.nationalCode ?? historical?.NationalCode ?? null,
+          [saved?.FirstName, saved?.LastName].filter(Boolean).join(" "),
+        personCode: worker?.personCode || saved?.PersonCode || "---",
+        nationalCode: worker?.nationalCode ?? saved?.NationalCode ?? null,
         orderCode,
         customerName,
         orderID: orderID,
@@ -122,7 +117,7 @@ export default function GraftingWorkers({
                         placeholder="جست‌وجوی نام یا کد ملی پیوندزن"
                         people={people}
                         labelRender={({ value, label }) => {
-                          const person = historicalPerson(Number(value));
+                          const person = savedPerson(Number(value));
                           return person
                             ? personOptionLabel({
                                 id: Number(value),
