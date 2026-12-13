@@ -1,8 +1,15 @@
 node_modules
 .next
 .git
-.env
-.env.*
+# Do not send workstation environment files or keys to the build context.
+**/.env
+**/.env.*
+**/*.env
+**/*.env.*
+**/.envrc
+**/.envrc.*
+**/docker.local.env
+**/*.pem
 Dockerfile
 app/generated
 *.tar

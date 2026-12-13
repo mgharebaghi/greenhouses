@@ -240,9 +240,14 @@ Provider: **SQL Server**. Schema از دیتابیس موجود introspect شد�
 
 ```mermaid
 erDiagram
-    Tbl_People ||--o{ Tbl_Orders : customer
-    Tbl_People ||--o{ Tbl_Orders : project_manager
-    Tbl_suppliers ||--o{ Tbl_Orders : supplier
+    Tbl_People_Companies ||--o{ Tbl_Orders : customer
+    Tbl_People_Companies ||--o{ Tbl_Orders : project_manager
+    Tbl_Suppliers ||--o{ Tbl_Orders : supplier
+    Tbl_People_Companies ||--o{ Tbl_Suppliers : supplier_identity
+    Tbl_People_Companies ||--o{ Tbl_Greenhouses : owner
+    Tbl_People_Companies ||--o{ Tbl_SeedPlanting : technician
+    Tbl_People_Companies ||--o{ Tbl_GraftingOperation : technician
+    Tbl_People_Companies ||--o{ Tbl_GraftWorkers : worker
     Tbl_SeedPackage ||--o{ Tbl_Orders : rootstock
     Tbl_SeedPackage ||--o{ Tbl_Orders : scion
     Tbl_Orders ||--o{ Tbl_SeedPlanting : order
@@ -258,27 +263,37 @@ erDiagram
 
 ### جداول و نقش
 
-| جدول Prisma                 | نقش                                      |
-| --------------------------- | ---------------------------------------- |
-| `Tbl_People`                | اشخاص (مشتری، مدیر پروژه، تکنسین، کارگر) |
-| `Tbl_PeoplePosts`           | سمت/پست شغلی                             |
-| `Tbl_suppliers`             | تامین‌کنندگان                            |
-| `Tbl_Greenhouses`           | گلخانه‌ها (مالک → People)                |
-| `Tbl_Plants`                | انواع گیاه                               |
-| `Tbl_PlantVariety`          | ارقام/واریته                             |
-| `Tbl_PlantGrowthStage`      | مراحل رشد per variety                    |
-| `Tbl_Warehouses`            | انبار فیزیکی                             |
-| `Tbl_SeedPackage`           | بسته بذر                                 |
-| `Tbl_WarehousesTransaction` | تراکنش ورود/خروج بذر                     |
-| `Tbl_Orders`                | سفارش (پایه + پیوندک)                    |
-| `Tbl_SeedPlanting`          | کاشت بذر                                 |
-| `Tbl_StartSeedlingCycle`    | سیکل نشاء                                |
-| `Tbl_GraftingOperation`     | عملیات پیوند                             |
-| `Tbl_GraftWorkers`          | کارگران پیوند + تلفات                    |
-| `Tbl_RecoveryRoomPerOrder`  | ریکاوری بعد از پیوند                     |
-| `Tbl_NurseryRoom`           | تعریف پایه اتاق/محیط (دما، نور، …)       |
-| `Tbl_SeedlingPlanting`      | **در schema هست؛ UI ندارد**              |
-| `Users` / `Session`         | احراز هویت اپ                            |
+| جدول Prisma                 | نقش                                |
+| --------------------------- | ---------------------------------- |
+| `Tbl_People_Companies`      | مرجع عملیاتی اشخاص حقیقی و حقوقی   |
+| `Tbl_PeoplePosts`           | سمت/پست شغلی                       |
+| `Tbl_Suppliers`             | تامین‌کنندگان                      |
+| `Tbl_Greenhouses`           | گلخانه‌ها (مالک → People)          |
+| `Tbl_Plants`                | انواع گیاه                         |
+| `Tbl_PlantVariety`          | ارقام/واریته                       |
+| `Tbl_PlantGrowthStage`      | مراحل رشد per variety              |
+| `Tbl_Warehouses`            | انبار فیزیکی                       |
+| `Tbl_SeedPackage`           | بسته بذر                           |
+| `Tbl_WarehousesTransaction` | تراکنش ورود/خروج بذر               |
+| `Tbl_Orders`                | سفارش (پایه + پیوندک)              |
+| `Tbl_SeedPlanting`          | کاشت بذر                           |
+| `Tbl_StartSeedlingCycle`    | سیکل نشاء                          |
+| `Tbl_GraftingOperation`     | عملیات پیوند                       |
+| `Tbl_GraftWorkers`          | کارگران پیوند + تلفات              |
+| `Tbl_RecoveryRoomPerOrder`  | ریکاوری بعد از پیوند               |
+| `Tbl_NurseryRoom`           | تعریف پایه اتاق/محیط (دما، نور، …) |
+| `Tbl_SeedlingPlanting`      | **در schema هست؛ UI ندارد**        |
+| `Users` / `Session`         | احراز هویت اپ                      |
+
+### مرجع واحد اشخاص
+
+شناسهٔ `Tbl_People_Companies.ID` مستقیماً در مشتری و مدیر سفارش، مالک گلخانه، تکنسین کاشت و پیوند و پیوندزن استفاده می‌شود. مشتری و مالک می‌توانند حقیقی یا حقوقی باشند. مدیر و تکنسین تازه باید شخص حقیقی باشند و پیوندزن تازه باید سمت پیوندزنی هم داشته باشد. در ویرایش نامرتبط، پیوندزن‌های ثبت‌شده خودکار حذف نمی‌شوند. `SupplierID` همچنان به `Tbl_Suppliers.ID` اشاره می‌کند، نه به شناسهٔ شخص.
+
+جدول قدیمی اشخاص و جدول واسط شناسه‌ها در ساختار نهایی Prisma و دیتابیس آزمایشی مهاجرت‌یافته وجود ندارند. کلیدهای خارجی عملیاتی مانع حذف اشخاص دارای وابستگی می‌شوند. فیلدهای متنی موجود انبار به‌صورت نام ثبت‌شده باقی مانده‌اند. صفحهٔ عمومی QR سفارش نام نمایشی را نشان می‌دهد، نه کد ملی یا داده‌های داخلی مرجع اشخاص.
+
+پیش از استقرار، مقصد باید از نظر شش کلید خارجی جدید و تبدیل درست شناسه‌های ثبت‌شده بررسی شود. تولید Prisma Client یا اجرای migrationهای تاریخی جایگزین انتقال و اعتبارسنجی داده‌ها نیست.
+
+جزئیات اجرای دستی و پیش‌نیازها: [چک‌لیست استقرار مرجع اشخاص](./PEOPLE-REGISTRY-CUTOVER.fa.md).
 
 ### فیلدهای مهم `Tbl_Orders`
 
@@ -317,24 +332,24 @@ erDiagram
 
 ### داشبورد — نگاشت مسیر به Feature
 
-| مسیر                              | Feature folder              | یادداشت                      |
-| --------------------------------- | --------------------------- | ---------------------------- |
-| `/dashboard`                      | —                           | `DashboardContent` — خوش‌آمد |
-| `/dashboard/people`               | `features/people`           | UI: اشخاص؛ جدول `Tbl_People` |
-| `/dashboard/suppliers`            | `features/suppliers`        |                              |
-| `/dashboard/greenhouse`           | `features/greenhouses`      |                              |
-| `/dashboard/plants`               | `features/plants`           |                              |
-| `/dashboard/plantvarities`        | `features/plant-varieties`  |                              |
-| `/dashboard/growthstages`         | `features/growth-stages`    |                              |
-| `/dashboard/warehouses`           | `features/warehouses`       |                              |
-| `/dashboard/nursery-rooms`        | `features/nursery-rooms`    | تعریف اتاق پایه              |
-| `/dashboard/seed-package`         | `features/seed-packages`    | + چاپ                        |
-| `/dashboard/seed-warehousing`     | `features/seed-warehousing` |                              |
-| `/dashboard/orders`               | `features/orders`           | + `OrdersQRModal`            |
-| `/dashboard/seed-planting`        | `features/seed-planting`    |                              |
-| `/dashboard/start-seedling-cycle` | `features/seedling-cycles`  |                              |
-| `/dashboard/grafting`             | `features/grafting`         | + `WorkerQRModal`            |
-| `/dashboard/recoveryRoom`         | `features/recovery-rooms`   | ریکاوری per graft            |
+| مسیر                              | Feature folder              | یادداشت                                |
+| --------------------------------- | --------------------------- | -------------------------------------- |
+| `/dashboard`                      | —                           | `DashboardContent` — خوش‌آمد           |
+| `/dashboard/people`               | `features/people`           | UI: اشخاص؛ جدول `Tbl_People_Companies` |
+| `/dashboard/suppliers`            | `features/suppliers`        |                                        |
+| `/dashboard/greenhouse`           | `features/greenhouses`      |                                        |
+| `/dashboard/plants`               | `features/plants`           |                                        |
+| `/dashboard/plantvarities`        | `features/plant-varieties`  |                                        |
+| `/dashboard/growthstages`         | `features/growth-stages`    |                                        |
+| `/dashboard/warehouses`           | `features/warehouses`       |                                        |
+| `/dashboard/nursery-rooms`        | `features/nursery-rooms`    | تعریف اتاق پایه                        |
+| `/dashboard/seed-package`         | `features/seed-packages`    | + چاپ                                  |
+| `/dashboard/seed-warehousing`     | `features/seed-warehousing` |                                        |
+| `/dashboard/orders`               | `features/orders`           | + `OrdersQRModal`                      |
+| `/dashboard/seed-planting`        | `features/seed-planting`    |                                        |
+| `/dashboard/start-seedling-cycle` | `features/seedling-cycles`  |                                        |
+| `/dashboard/grafting`             | `features/grafting`         | + `WorkerQRModal`                      |
+| `/dashboard/recoveryRoom`         | `features/recovery-rooms`   | ریکاوری per graft                      |
 
 منوی کناری: `shared/components/Menu.tsx`
 

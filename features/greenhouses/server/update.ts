@@ -6,7 +6,7 @@ import {
   parseInput,
   recordIdSchema,
 } from "@/shared/validation/input";
-import { resolveRegistryReference } from "@/features/people/server/registry";
+import { requirePersonId } from "@/features/people/server/registry";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import { greenhouseUpdateSchema } from "../schema";
@@ -34,7 +34,7 @@ export async function updateGreenhouse(params: { id: number; data: unknown }) {
       const OwnerID =
         OwnerPersonID === undefined
           ? undefined
-          : await resolveRegistryReference(tx, OwnerPersonID, {
+          : await requirePersonId(tx, OwnerPersonID, {
               kind: "both",
               field: "OwnerPersonID",
             });

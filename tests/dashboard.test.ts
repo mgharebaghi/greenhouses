@@ -96,7 +96,8 @@ test("dashboard protects its reads and reports recorded production stages", asyn
           OrderDate: orderDate,
           OrderCode: "A25",
           OrderCount: 0,
-          Tbl_People_Tbl_Orders_CustomerIDToTbl_People: null,
+          Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies:
+            null,
           _count: {
             Tbl_SeedPlanting: 2,
             Tbl_StartSeedlingCycle: 1,

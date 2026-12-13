@@ -3,7 +3,7 @@ import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { prisma } from "@/server/db/prisma";
 import { parseInput } from "@/shared/validation/input";
-import { resolveRegistryReference } from "@/features/people/server/registry";
+import { requirePersonId } from "@/features/people/server/registry";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import { greenhouseInputSchema } from "../schema";
@@ -22,7 +22,7 @@ export async function createGreenhouse(input: unknown) {
         message: "گلخانه‌ای با این نام قبلا ثبت شده است!",
       };
     const greenhouse = await serializableTransaction(async (tx) => {
-      const OwnerID = await resolveRegistryReference(tx, OwnerPersonID, {
+      const OwnerID = await requirePersonId(tx, OwnerPersonID, {
         kind: "both",
         field: "OwnerPersonID",
       });

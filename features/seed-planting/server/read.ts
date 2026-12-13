@@ -1,13 +1,13 @@
 "use server";
+import { personDisplayName } from "@/features/people/domain/name";
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { serializeData } from "@/server/db/serialize";
 
 import {
   loadRegistryOptions,
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-  displayLinkedPerson,
+  personNameSelect,
+  toPersonNameDTO,
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 
@@ -99,7 +99,7 @@ function mapListedPackage<T extends ListedPackage>(pkg: T | null) {
 export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
   try {
     await requireSession();
-    const personName = linkedPersonNameSelect(await hasPersonRegistryLink());
+
     const rows = await prisma.tbl_SeedPlanting.findMany({
       select: {
         ...plantingFields,
@@ -114,8 +114,8 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
             SupplierID: true,
             RootstockID: true,
             ScionID: true,
-            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-              select: personName,
+            Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+              select: personNameSelect,
             },
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: {
               select: plantingPackageSelect,
@@ -126,7 +126,7 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
           },
         },
         Tbl_Greenhouses: { select: { GreenhouseName: true } },
-        Tbl_People: { select: personName },
+        Tbl_People_Companies: { select: personNameSelect },
       },
       orderBy: {
         ID: "desc",
@@ -135,28 +135,30 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
 
     return serializeData(
       rows.map(
-        ({ Tbl_Orders, Tbl_Greenhouses: greenhouse, Tbl_People, ...row }) => {
-          const technician = displayLinkedPerson(Tbl_People);
+        ({
+          Tbl_Orders,
+          Tbl_Greenhouses: greenhouse,
+          Tbl_People_Companies,
+          ...row
+        }) => {
+          const technician = toPersonNameDTO(Tbl_People_Companies);
           if (!Tbl_Orders)
             return { ...row, greenhouse, technician, order: null };
           const {
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
             Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
-            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: linkedCustomer,
+            Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies:
+              customerIdentity,
             ...order
           } = Tbl_Orders;
-          const customer = displayLinkedPerson(linkedCustomer);
+          const customer = personDisplayName(customerIdentity);
           return {
             ...row,
             greenhouse,
             technician,
             order: {
               ...order,
-              customerName:
-                [customer?.FirstName, customer?.LastName]
-                  .map((part) => part?.trim())
-                  .filter(Boolean)
-                  .join(" ") || null,
+              customerName: customer || null,
               rootstockPackage: mapListedPackage(rootstock),
               scionPackage: mapListedPackage(scion),
             },

@@ -62,15 +62,7 @@ export default function GreenhouseFormModal({
     const fetchOwners = async (isCurrent: () => boolean) => {
       setOwnersLoading(true);
       const owners = await getGreenhouseOwnerOptions();
-      if (isCurrent()) {
-        if (record?.OwnerID != null && !form.isFieldTouched("OwnerPersonID")) {
-          form.setFieldValue(
-            "OwnerPersonID",
-            owners.find((owner) => owner.legacyId === record.OwnerID)?.id,
-          );
-        }
-        setOwners(owners);
-      }
+      if (isCurrent()) setOwners(owners);
     };
 
     let cancelOptions: (() => void) | undefined;
@@ -83,10 +75,9 @@ export default function GreenhouseFormModal({
       if (record) {
         form.setFieldsValue({
           ...record,
-          OwnerPersonID: undefined,
+          OwnerPersonID: record.OwnerID ?? undefined,
           ConstructionDate: record.ConstructionDate ?? null,
         });
-        form.setFields([{ name: "OwnerPersonID", touched: false }]);
       } else {
         form.resetFields();
       }

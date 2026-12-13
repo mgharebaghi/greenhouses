@@ -23,6 +23,18 @@ export async function deletePerson(
     revalidatePath("/dashboard/people");
     return { status: "ok", message: "" };
   } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "P2003"
+    ) {
+      return {
+        status: "error",
+        message:
+          "این شخص در سوابق ثبت‌شده استفاده شده و قابل حذف نیست. حذف انجام نشد.",
+      };
+    }
     return actionError(error);
   }
 }

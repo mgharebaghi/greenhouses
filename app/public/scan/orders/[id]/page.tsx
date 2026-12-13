@@ -1,3 +1,4 @@
+import { publicSupplierLicense } from "@/features/orders/domain/public-certificate";
 import { formatPersianDate } from "@/shared/dates/calendar";
 import { getPublicOrderById } from "@/features/orders/server/queries";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
@@ -162,7 +163,7 @@ export default async function PublicOrderScanPage({
                   className="text-base text-slate-800 dark:text-white font-mono"
                   style={boldFont}
                 >
-                  {order.supplier?.LicenseNumber || "P-88432-FA"}
+                  {publicSupplierLicense(order.supplier?.LicenseNumber)}
                 </span>
               </div>
             </div>

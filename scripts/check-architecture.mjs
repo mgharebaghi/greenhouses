@@ -18,6 +18,15 @@ const errors = [];
 const graph = new Map();
 for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
+  // Keep retired registry names out of runtime code, even though migrations retain them.
+  if (
+    /\b(?:Tbl_People(?:_Tbl_Orders_\w+)?|Tbl_PersonRegistryLink|PersonRegistryLink|LegacyLink|RegistryLink|legacyId|LegacyPersonID)\b/i.test(
+      source,
+    )
+  )
+    errors.push(
+      file + ": operational dependency on the retired people registry",
+    );
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const edges = [];
   const isClient = ast.statements.some(

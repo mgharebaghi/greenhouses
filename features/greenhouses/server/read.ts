@@ -4,9 +4,8 @@ import { requireSession } from "@/server/auth/require-session";
 
 import type { GreenhouseDetails } from "../types";
 import {
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-  displayLinkedPerson,
+  personNameSelect,
+  toPersonNameDTO,
 } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 
@@ -25,18 +24,18 @@ const greenhouseSelect = {
 export async function getGreenhouses(): Promise<GreenhouseDetails[]> {
   try {
     await requireSession();
-    const personName = linkedPersonNameSelect(await hasPersonRegistryLink());
+
     const rows = await prisma.tbl_Greenhouses.findMany({
       select: {
         ...greenhouseSelect,
-        Tbl_People: { select: personName },
+        Tbl_People_Companies: { select: personNameSelect },
       },
       orderBy: { ID: "desc" },
     });
 
-    const plain = rows.map(({ Tbl_People: owner, ...g }) => ({
+    const plain = rows.map(({ Tbl_People_Companies: owner, ...g }) => ({
       ...g,
-      owner: displayLinkedPerson(owner),
+      owner: toPersonNameDTO(owner),
       AreaSqM: g.AreaSqM ? Number(g.AreaSqM.toString()) : null,
       ConstructionDate: g.ConstructionDate
         ? g.ConstructionDate.toISOString()

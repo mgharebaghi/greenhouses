@@ -14,7 +14,7 @@ type PlantingPackageDetails = SeedPackageRecord &
   };
 
 type PersonName = { FirstName: string | null; LastName: string | null };
-export type { PersonOption as PlantingTechnician } from "@/features/people/types/options";
+export type { PersonChoice as PlantingTechnician } from "@/features/people/types/options";
 
 export type SeedPlantingDetails = Omit<
   SeedPlantingRecord,

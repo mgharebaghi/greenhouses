@@ -1,20 +1,14 @@
 import type { Prisma } from "@/app/generated/prisma";
 import { InputValidationError } from "@/shared/validation/input";
 import "server-only";
+import { personNameSelect } from "@/features/people/server/registry";
 import type { SupplierInput } from "../schema";
-
-const personIdentitySelect = {
-  Legal: true,
-  CompanyName: true,
-  FirstName: true,
-  LastName: true,
-} satisfies Prisma.Tbl_People_CompaniesSelect;
 
 export const supplierIdentitySelect = {
   CompanyName: true,
   FirstName: true,
   LastName: true,
-  Tbl_People_Companies: { select: personIdentitySelect },
+  Tbl_People_Companies: { select: personNameSelect },
 } satisfies Prisma.Tbl_SuppliersSelect;
 
 type SupplierIdentityRow = Prisma.Tbl_SuppliersGetPayload<{

@@ -51,18 +51,17 @@ export async function updateGraftingOperation(
       // Fetch existing workers for this operation
       const existingWorkers = await tx.tbl_GraftWorkers.findMany({
         where: { GraftingOperationID: id },
-        select: { GraftWorkerID: true, ID: true },
+        select: { GraftWorkerID: true },
       });
 
       const existingPersonIds = existingWorkers
         .map((w) => w.GraftWorkerID)
         .filter((id): id is number => id !== null);
 
-      const workerIds = await resolveWorkerIds(
-        tx,
-        validated.Workers,
-        existingPersonIds,
-      );
+      const workerIds =
+        validated.Workers === undefined
+          ? existingPersonIds
+          : await resolveWorkerIds(tx, validated.Workers, existingPersonIds);
 
       const trayCount = await deriveGraftingTrayCount(
         tx,
@@ -87,14 +86,6 @@ export async function updateGraftingOperation(
         },
       });
 
-      // Determine adds and removes
-      // Add: In new list but not in existing db list
-      // Remove: In existing db list but not in new list
-      // Note: We are doing simple replacement logic based on PersonID.
-      // If a person is in both, we assume they stay.
-      // If a person is in new list but duplicates, we might need unique constraint handling,
-      // but for now assume list is unique per person.
-
       const personIdsToAdd = workerIds.filter(
         (pid) => !existingPersonIds.includes(pid),
       );
@@ -118,7 +109,6 @@ export async function updateGraftingOperation(
           data: personIdsToAdd.map((pid) => ({
             GraftingOperationID: id,
             GraftWorkerID: pid,
-            // OrderID is optional in Tbl_GraftWorkers, typically inferred from GraftingID -> OrderID
           })),
         });
       }

@@ -10,6 +10,7 @@ import PhoneNumberText from "@/shared/components/PhoneNumberText";
 import TableActions from "@/shared/components/TableActions";
 import { download, generateCsv, mkConfig } from "export-to-csv";
 import { useState } from "react";
+import { personDisplayName } from "../domain/name";
 import { headers, peopleCSVData } from "../exports/csv";
 import type { PeopleReadDTO } from "../types";
 import PersonDetailModal from "./PersonDetailModal";
@@ -98,9 +99,7 @@ export default function PeopleTable(props: PeopleTableProps) {
               },
               deleteLoading: deletModalLoading,
               id: record.ID,
-              name: record.Legal
-                ? (record.CompanyName ?? "")
-                : [record.FirstName, record.LastName].filter(Boolean).join(" "),
+              name: personDisplayName(record),
               onDelete() {
                 handleDelete(record.ID);
               },

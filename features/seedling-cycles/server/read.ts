@@ -1,13 +1,10 @@
 "use server";
+import { personDisplayName } from "@/features/people/domain/name";
 import { readError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 
 import { prisma } from "@/server/db/prisma";
-import {
-  displayLinkedPerson,
-  hasPersonRegistryLink,
-  linkedPersonNameSelect,
-} from "@/features/people/server/registry";
+import { personNameSelect } from "@/features/people/server/registry";
 
 import type { CycleGreenhouseOption, StartSeedlingCycle } from "../types";
 
@@ -62,15 +59,15 @@ function mapPackage(
 export async function getStartSeedlingCycles(): Promise<StartSeedlingCycle[]> {
   try {
     await requireSession();
-    const personName = linkedPersonNameSelect(await hasPersonRegistryLink());
+
     const cycles = await prisma.tbl_StartSeedlingCycle.findMany({
       select: {
         ...cycleFields,
         Tbl_Orders: {
           select: {
             OrderCode: true,
-            Tbl_People_Tbl_Orders_CustomerIDToTbl_People: {
-              select: personName,
+            Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies: {
+              select: personNameSelect,
             },
             ...orderSeedPackages,
           },
@@ -83,19 +80,16 @@ export async function getStartSeedlingCycles(): Promise<StartSeedlingCycle[]> {
     });
     return cycles.map(
       ({ Tbl_Orders, Tbl_Greenhouses: greenhouse, ...cycle }) => {
-        const customer = displayLinkedPerson(
-          Tbl_Orders?.Tbl_People_Tbl_Orders_CustomerIDToTbl_People ?? null,
+        const customer = personDisplayName(
+          Tbl_Orders?.Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies ??
+            null,
         );
         return {
           ...cycle,
           greenhouse,
           order: Tbl_Orders && {
             OrderCode: Tbl_Orders.OrderCode,
-            customerName:
-              [customer?.FirstName, customer?.LastName]
-                .map((part) => part?.trim())
-                .filter(Boolean)
-                .join(" ") || null,
+            customerName: customer || null,
             rootstockPackage: mapPackage(
               Tbl_Orders.Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage,
             ),
