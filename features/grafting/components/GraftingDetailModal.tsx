@@ -83,17 +83,23 @@ export default function GraftingDetailModal({ open, onCancel, record }: Props) {
               value: record.TrayNumber?.toLocaleString() || "---",
             },
             {
+              label: "نوع سینی",
+              value: record.tray
+                ? record.tray.TrayTypeName || "سینی بدون نام"
+                : "تعیین نشده",
+            },
+            {
               label: "تعداد حفره",
-              value: record.CellPerTrayNumber?.toLocaleString() || "---",
+              value: record.tray?.TrayHoleNumber?.toLocaleString() || "---",
             },
             {
               label: CELL_VOLUME_LABEL,
               value:
-                record.CellHeight == null
+                record.tray?.TrayHoleVolume == null
                   ? "—"
-                  : `${record.CellHeight} ${CELL_VOLUME_UNIT}`,
+                  : `${record.tray?.TrayHoleVolume} ${CELL_VOLUME_UNIT}`,
             },
-            { label: "جنس سینی", value: record.TrayMaterial },
+            { label: "جنس سینی", value: record.tray?.TrayMaterial },
             { label: "بستر کشت", value: record.PlantingBed },
             {
               label: "نسبت مخلوط",

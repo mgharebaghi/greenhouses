@@ -12,7 +12,6 @@ import {
 
 import {
   FieldFeedback,
-  Checkbox,
   DatePicker,
   FormActions,
   FormFields,
@@ -24,13 +23,16 @@ import {
 
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
+import { PURE_PERLITE, requiredTrayCount } from "@/shared/domain/planting";
+
+import ProductionTraySelect, {
+  ProductionTraySummary,
+  useProductionTrayOptions,
+} from "@/features/tray-types/components/ProductionTraySelect";
 import {
-  CELL_VOLUME_LABEL,
-  CELL_VOLUME_UNIT,
-  PURE_PERLITE,
-  requiredTrayCount,
-  trayCellOptions,
-} from "@/shared/domain/planting";
+  productionTrayRevision,
+  selectedProductionTray,
+} from "@/features/tray-types/domain/production-choice";
 
 import { publicOrderUrl } from "@/shared/config/public-urls";
 import PersonSelect from "@/features/people/components/PersonSelect";
@@ -56,22 +58,20 @@ interface Props {
   initialData?: GraftingOperationWithDetails | null;
 }
 
-type GraftingFormValues = import("zod").input<
-  typeof updateGraftingOperationSchema
->;
+const graftingFormSchema = updateGraftingOperationSchema.omit({
+  TrayRevision: true,
+});
+type GraftingFormValues = import("zod").input<typeof graftingFormSchema>;
 
 const resolveGrafting = withoutBlankPathErrors(
-  zodResolver(updateGraftingOperationSchema, validationOptions, { raw: true }),
+  zodResolver(graftingFormSchema, validationOptions, { raw: true }),
 );
 const resolveGraftingWithTechnician = withoutBlankPathErrors(
   zodResolver(
-    updateGraftingOperationSchema.refine(
-      (data) => data.TechnicianPersonID !== undefined,
-      {
-        path: ["TechnicianPersonID"],
-        message: "یک شخص حقیقی به‌عنوان تکنسین پیوند انتخاب کنید.",
-      },
-    ),
+    graftingFormSchema.refine((data) => data.TechnicianPersonID !== undefined, {
+      path: ["TechnicianPersonID"],
+      message: "یک شخص حقیقی به‌عنوان تکنسین پیوند انتخاب کنید.",
+    }),
     validationOptions,
     { raw: true },
   ),
@@ -80,9 +80,7 @@ const operationFields = [
   "OrderID",
   "ColdRoomExitDate",
   "GraftingDate",
-  "CellPerTrayNumber",
-  "CellHeight",
-  "TrayMaterial",
+  "TrayID",
   "PlantingBed",
   "PlantingBedRatio",
   "GraftingClamp",
@@ -197,9 +195,7 @@ export default function GraftingFormModal({
           OrderID: initialData.OrderID ?? undefined,
           ColdRoomExitDate: initialData.ColdRoomExitDate ?? undefined,
           GraftingDate: initialData.GraftingDate ?? undefined,
-          CellPerTrayNumber: initialData.CellPerTrayNumber ?? undefined,
-          CellHeight: initialData.CellHeight ?? undefined,
-          TrayMaterial: initialData.TrayMaterial ?? undefined,
+          TrayID: initialData.TrayID ?? undefined,
           PlantingBed: initialData.PlantingBed ?? undefined,
           PlantingBedRatio: initialData.PlantingBedRatio ?? undefined,
           GraftingClamp: initialData.GraftingClamp ?? undefined,
@@ -229,9 +225,19 @@ export default function GraftingFormModal({
   const selectedOrderId = watch("OrderID");
   const selectedOrder = formData.orders.find((o) => o.ID === selectedOrderId);
   const seedCount = selectedOrder?.plantedSeedCount ?? null;
-  const cells = watch("CellPerTrayNumber");
-  const trayCount = requiredTrayCount(seedCount, cells);
-  const trayOptions = trayCellOptions(initialData?.CellPerTrayNumber);
+  const catalog = useProductionTrayOptions(open);
+  const trayId = watch("TrayID");
+  const selectedTray = selectedProductionTray(catalog.records, trayId);
+  const tray =
+    selectedTray ??
+    (trayId != null && catalog.loading && trayId === initialData?.TrayID
+      ? initialData?.tray
+      : null);
+  const trayCount =
+    requiredTrayCount(seedCount, tray?.TrayHoleNumber) ??
+    ((trayId ?? null) === (initialData?.TrayID ?? null)
+      ? initialData?.TrayNumber
+      : null);
   const orderCode = selectedOrder?.OrderCode ?? initialData?.order?.OrderCode;
   const customerName =
     selectedOrder?.customerName ?? initialData?.orderCustomerName;
@@ -241,6 +247,14 @@ export default function GraftingFormModal({
     setValidationAttempted(true);
     setMessageState(null);
     const step1Valid = await trigger(operationFields, { shouldFocus: true });
+    if (!selectedTray || catalog.loading || catalog.error) {
+      setError(
+        "TrayID",
+        { type: "manual", message: "یک نوع سینی معتبر از فهرست انتخاب کنید." },
+        { shouldFocus: true },
+      );
+      return;
+    }
     if (step1Valid && !requiredTrayCount(seedCount, 1)) {
       setError("OrderID", {
         type: "manual",
@@ -265,18 +279,42 @@ export default function GraftingFormModal({
         setLoading(true);
         setMessageState(null);
 
+        const chosen =
+          catalog.loading || catalog.error
+            ? undefined
+            : selectedProductionTray(catalog.records, data.TrayID);
+        if (!chosen) {
+          setStep(1);
+          setError("TrayID", {
+            type: "manual",
+            message: "نوع سینی معتبر انتخاب کنید.",
+          });
+          return;
+        }
+        const payload = {
+          ...data,
+          TrayRevision: productionTrayRevision(chosen),
+        };
         const id = initialData?.ID;
         const res = id
           ? await updateGraftingOperation(id, {
-              ...data,
+              ...payload,
               TechnicianPersonID:
                 data.TechnicianPersonID === initialTechnicianId
                   ? undefined
                   : data.TechnicianPersonID,
             })
-          : await createGraftingOperation(data);
+          : await createGraftingOperation(payload);
 
         applyHookFormErrors(setError, res);
+        if (res.fieldErrors?.TrayID) {
+          reset({ ...data, TrayID: undefined });
+          setError("TrayID", {
+            type: "server",
+            message: res.fieldErrors.TrayID[0],
+          });
+          catalog.reload();
+        }
         if (res.status === "ok") {
           await savedForm.complete(
             res.message || "عملیات با موفقیت انجام شد",
@@ -429,39 +467,23 @@ export default function GraftingFormModal({
 
                 {/* Tray Info */}
                 <FormGrid title="اطلاعات سینی کاشت">
-                  <div>
-                    <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
-                      تعداد سینی
-                    </FormLabel>
-                    <output
-                      aria-label="تعداد سینی محاسبه‌شده"
-                      className="flex min-h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100"
+                  <div className="record-form-wide">
+                    <FormLabel
+                      className="mb-1.5 block"
+                      htmlFor="grafting-tray-type"
                     >
-                      {trayCount == null
-                        ? "—"
-                        : trayCount.toLocaleString("fa-IR")}
-                    </output>
-                    <p className="mt-1 text-xs text-(--ui-muted-text)">
-                      {seedCount == null
-                        ? "بر اساس تعداد بذر ثبت‌شده در کاشت"
-                        : `${seedCount.toLocaleString("fa-IR")} بذر کاشته‌شده ÷ حفرهٔ هر سینی، گرد به بالا`}
-                    </p>
-                  </div>
-                  <div>
-                    <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
-                      تعداد حفره
+                      نوع سینی
                     </FormLabel>
                     <Controller
                       control={control}
-                      name="CellPerTrayNumber"
+                      name="TrayID"
                       render={({ field, fieldState }) => (
                         <>
-                          <Select<number>
+                          <ProductionTraySelect
                             {...field}
-                            aria-label="تعداد حفره در هر سینی"
-                            placeholder="انتخاب تعداد حفره"
-                            options={trayOptions}
-                            className="w-full"
+                            id="grafting-tray-type"
+                            catalog={catalog}
+                            editing={isEdit}
                             status={fieldState.invalid ? "error" : ""}
                           />
                           <FieldFeedback message={fieldState.error?.message} />
@@ -469,54 +491,7 @@ export default function GraftingFormModal({
                       )}
                     />
                   </div>
-                  <div>
-                    <FormLabel className="text-xs font-medium text-slate-500 mb-1 block">
-                      {CELL_VOLUME_LABEL}
-                    </FormLabel>
-                    <Controller
-                      control={control}
-                      name="CellHeight"
-                      render={({ field, fieldState }) => (
-                        <>
-                          <InputNumber
-                            {...field}
-
-                            suffix={CELL_VOLUME_UNIT}
-                            status={fieldState.invalid ? "error" : ""}
-                          />
-                          <FieldFeedback message={fieldState.error?.message} />
-                        </>
-                      )}
-                    />
-                  </div>
-                  <div>
-                    <FormLabel className="text-xs font-medium text-slate-500 mb-2 block">
-                      جنس سینی
-                    </FormLabel>
-                    <Controller
-                      control={control}
-                      name="TrayMaterial"
-                      render={({ field, fieldState }) => (
-                        <>
-                          <div className="flex flex-wrap gap-x-4 gap-y-2 items-center">
-                            <Checkbox
-                              checked={field.value === "پلی استیرن"}
-                              onChange={() => field.onChange("پلی استیرن")}
-                            >
-                              پلی استیرن
-                            </Checkbox>
-                            <Checkbox
-                              checked={field.value === "پلی اتیلن"}
-                              onChange={() => field.onChange("پلی اتیلن")}
-                            >
-                              پلی اتیلن
-                            </Checkbox>
-                          </div>
-                          <FieldFeedback message={fieldState.error?.message} />
-                        </>
-                      )}
-                    />
-                  </div>
+                  <ProductionTraySummary tray={tray} count={trayCount} />
                 </FormGrid>
 
                 {/* Tools */}

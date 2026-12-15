@@ -1,4 +1,5 @@
 import { calendarDateSchema, sqlInteger } from "@/shared/validation/input";
+import { productionTrayFields } from "@/features/tray-types/schema/production-choice";
 import { z } from "zod";
 
 // Worker Schema (Nested in Grafting Operation)
@@ -14,9 +15,7 @@ export const createGraftingOperationSchema = z.object({
   GraftingDate: calendarDateSchema,
 
   // Tray Information
-  CellPerTrayNumber: sqlInteger.min(1, "حداقل ۱ حفره"),
-  CellHeight: sqlInteger.min(1),
-  TrayMaterial: z.string().max(50),
+  ...productionTrayFields,
 
   // Planting Information
   PlantingBed: z.string().max(50),

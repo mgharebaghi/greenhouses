@@ -9,6 +9,10 @@ import {
   personWithCodeSelect,
   toPersonNameDTO,
 } from "@/features/people/server/registry";
+import {
+  productionTraySelect,
+  toTrayTypeRecord,
+} from "@/features/tray-types/server/record";
 import { prisma } from "@/server/db/prisma";
 import { getProductionOrderOptions } from "@/features/orders/server/read";
 import type {
@@ -52,9 +56,8 @@ const operationSelect = {
   ColdRoomExitDate: true,
   GraftingDate: true,
   TrayNumber: true,
-  CellPerTrayNumber: true,
-  CellHeight: true,
-  TrayMaterial: true,
+  TrayID: true,
+  Tbl_TrayTypes: { select: productionTraySelect },
   PlantingBed: true,
   PlantingBedRatio: true,
   GraftingClamp: true,
@@ -110,6 +113,7 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
           Tbl_Orders: order,
           Tbl_People_Companies: technician,
           Tbl_GraftWorkers,
+          Tbl_TrayTypes,
           ...operation
         }) => {
           let orderFields: GraftingOperationWithDetails["order"] = null;
@@ -125,6 +129,7 @@ export async function getAllGraftingOperations(): Promise<GraftingListResponse> 
           }
           return {
             ...operation,
+            tray: Tbl_TrayTypes ? toTrayTypeRecord(Tbl_TrayTypes) : null,
             order: orderFields,
             orderCustomerName,
             technician: toPersonNameDTO(technician),

@@ -9,6 +9,10 @@ import {
   personNameSelect,
   toPersonNameDTO,
 } from "@/features/people/server/registry";
+import {
+  productionTraySelect,
+  toTrayTypeRecord,
+} from "@/features/tray-types/server/record";
 import { prisma } from "@/server/db/prisma";
 
 import type { SeedPlantingDetails, PlantingTechnician } from "../types/details";
@@ -21,9 +25,8 @@ const plantingFields = {
   PlantingDate: true,
   SeedPlantingNumber: true,
   TrayNumber: true,
-  CellPerTrayNumber: true,
-  CellHeight: true,
-  TrayMaterial: true,
+  TrayID: true,
+  Tbl_TrayTypes: { select: productionTraySelect },
   PlantingBed: true,
   PlantingBedRatio: true,
   GerminationDate: true,
@@ -139,11 +142,13 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
           Tbl_Orders,
           Tbl_Greenhouses: greenhouse,
           Tbl_People_Companies,
+          Tbl_TrayTypes,
           ...row
         }) => {
           const technician = toPersonNameDTO(Tbl_People_Companies);
+          const tray = Tbl_TrayTypes ? toTrayTypeRecord(Tbl_TrayTypes) : null;
           if (!Tbl_Orders)
-            return { ...row, greenhouse, technician, order: null };
+            return { ...row, tray, greenhouse, technician, order: null };
           const {
             Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage: rootstock,
             Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage: scion,
@@ -154,6 +159,7 @@ export async function getSeedPlantings(): Promise<SeedPlantingDetails[]> {
           const customer = personDisplayName(customerIdentity);
           return {
             ...row,
+            tray,
             greenhouse,
             technician,
             order: {

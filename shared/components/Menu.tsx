@@ -76,6 +76,7 @@ export default function DashboardMenu({
         menuLink("/dashboard/plants", <FileTextOutlined />),
         menuLink("/dashboard/plantvarities", <AppstoreOutlined />),
         menuLink("/dashboard/growthstages", <RiseOutlined />),
+        menuLink("/dashboard/tray-types", <AppstoreOutlined />),
         menuLink("/dashboard/warehouses", <ContainerOutlined />),
         menuLink("/dashboard/nursery-rooms", <BorderOuterOutlined />),
       ],

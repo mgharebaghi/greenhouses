@@ -281,17 +281,23 @@ export default function SeedPlantingTable({
               items={[
                 { label: "تعداد سینی", value: viewRecord.TrayNumber },
                 {
-                  label: "تعداد حفره در سینی",
-                  value: viewRecord.CellPerTrayNumber,
+                  label: "نوع سینی",
+                  value: viewRecord.tray
+                    ? viewRecord.tray.TrayTypeName || "سینی بدون نام"
+                    : "تعیین نشده",
+                },
+                {
+                  label: "تعداد حفره",
+                  value: viewRecord.tray?.TrayHoleNumber,
                 },
                 {
                   label: CELL_VOLUME_LABEL,
                   value:
-                    viewRecord.CellHeight != null
-                      ? `${viewRecord.CellHeight} ${CELL_VOLUME_UNIT}`
+                    viewRecord.tray?.TrayHoleVolume != null
+                      ? `${viewRecord.tray?.TrayHoleVolume} ${CELL_VOLUME_UNIT}`
                       : "—",
                 },
-                { label: "جنس سینی", value: viewRecord.TrayMaterial },
+                { label: "جنس سینی", value: viewRecord.tray?.TrayMaterial },
                 { label: "بستر کشت", value: viewRecord.PlantingBed },
                 { label: "نسبت مخلوط", value: viewRecord.PlantingBedRatio },
               ]}

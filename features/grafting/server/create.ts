@@ -7,6 +7,7 @@ import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import { createGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { resolveProductionTray } from "@/features/tray-types/server/production-choice";
 import { deriveGraftingTrayCount } from "./tray-count";
 import { resolveTechnicianId } from "./technicians";
 import { resolveWorkerIds } from "./workers";
@@ -26,10 +27,11 @@ export async function createGraftingOperation(
         mainData.TechnicianPersonID,
       );
       const workerIds = await resolveWorkerIds(tx, Workers);
+      const tray = await resolveProductionTray(tx, mainData);
       const trayCount = await deriveGraftingTrayCount(
         tx,
         mainData.OrderID,
-        mainData.CellPerTrayNumber,
+        tray.capacity,
       );
       // 1. Create the main operation record
       const operation = await tx.tbl_GraftingOperation.create({
@@ -38,9 +40,7 @@ export async function createGraftingOperation(
           ColdRoomExitDate: mainData.ColdRoomExitDate,
           GraftingDate: mainData.GraftingDate,
           TrayNumber: trayCount,
-          CellPerTrayNumber: mainData.CellPerTrayNumber,
-          CellHeight: mainData.CellHeight,
-          TrayMaterial: mainData.TrayMaterial,
+          TrayID: tray.id,
           PlantingBed: mainData.PlantingBed,
           PlantingBedRatio: mainData.PlantingBedRatio || 0,
           GraftingClamp: mainData.GraftingClamp,

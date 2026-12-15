@@ -12,6 +12,7 @@ import { assertUnchangedOrder } from "@/features/orders/server/production-order"
 import { revalidatePath } from "next/cache";
 import { updateGraftingOperationSchema } from "../schema";
 import { GraftingActionResponse } from "../types";
+import { resolveProductionTray } from "@/features/tray-types/server/production-choice";
 import { deriveGraftingTrayCount } from "./tray-count";
 import { resolveTechnicianId } from "./technicians";
 import { resolveWorkerIds } from "./workers";
@@ -31,7 +32,6 @@ export async function updateGraftingOperation(
         select: {
           OrderID: true,
           GraftingTechnicianID: true,
-          CellPerTrayNumber: true,
         },
       });
       assertUnchangedOrder(current.OrderID, validated.OrderID);
@@ -63,11 +63,11 @@ export async function updateGraftingOperation(
           ? existingPersonIds
           : await resolveWorkerIds(tx, validated.Workers, existingPersonIds);
 
+      const tray = await resolveProductionTray(tx, validated);
       const trayCount = await deriveGraftingTrayCount(
         tx,
         validated.OrderID,
-        validated.CellPerTrayNumber,
-        current.CellPerTrayNumber,
+        tray.capacity,
       );
       await tx.tbl_GraftingOperation.update({
         where: { ID: id },
@@ -75,9 +75,7 @@ export async function updateGraftingOperation(
           ColdRoomExitDate: validated.ColdRoomExitDate,
           GraftingDate: validated.GraftingDate,
           TrayNumber: trayCount,
-          CellPerTrayNumber: validated.CellPerTrayNumber,
-          CellHeight: validated.CellHeight,
-          TrayMaterial: validated.TrayMaterial,
+          TrayID: tray.id,
           PlantingBed: validated.PlantingBed,
           PlantingBedRatio: validated.PlantingBedRatio,
           GraftingClamp: validated.GraftingClamp,

@@ -6,6 +6,7 @@ import {
   recordIdSchema,
   sqlInteger,
 } from "@/shared/validation/input";
+import { productionTrayFields } from "@/features/tray-types/schema/production-choice";
 import { z } from "zod";
 export const seedPlantingInputSchema = z.object({
   OrderID: recordIdSchema,
@@ -13,11 +14,7 @@ export const seedPlantingInputSchema = z.object({
   SeedType: z.boolean(),
   PlantingDate: optionalDate,
   SeedPlantingNumber: sqlInteger.nonnegative(),
-  CellPerTrayNumber: sqlInteger.positive({
-    message: "تعداد حفره را انتخاب کنید.",
-  }),
-  CellHeight: sqlInteger.nonnegative(),
-  TrayMaterial: optionalText(50),
+  ...productionTrayFields,
   PlantingBed: optionalText(50),
   PlantingBedRatio: optionalNumber,
   GerminationDate: optionalDate,

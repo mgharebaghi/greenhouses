@@ -2,6 +2,7 @@
 import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { parseInput, recordIdSchema } from "@/shared/validation/input";
+import { resolveProductionTray } from "@/features/tray-types/server/production-choice";
 import { seedPlantingInputSchema } from "../schema";
 import { seedPlantingWriteValues } from "./planting-values";
 
@@ -18,10 +19,11 @@ export async function updateSeedPlanting(id: number, input: unknown) {
     await serializableTransaction(async (tx) => {
       const saved = await tx.tbl_SeedPlanting.findUniqueOrThrow({
         where: { ID: id },
-        select: { OrderID: true, CellPerTrayNumber: true },
+        select: { OrderID: true },
       });
       assertUnchangedOrder(saved.OrderID, data.OrderID);
-      const payload = seedPlantingWriteValues(data, saved.CellPerTrayNumber);
+      const tray = await resolveProductionTray(tx, data);
+      const payload = seedPlantingWriteValues(data, tray);
 
       const TechnicianID =
         data.TechnicianPersonID == null
