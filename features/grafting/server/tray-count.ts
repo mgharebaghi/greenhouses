@@ -1,10 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/app/generated/prisma";
 import { InputValidationError } from "@/shared/validation/input";
-import {
-  isPermittedTrayCellCount,
-  requiredTrayCount,
-} from "@/shared/domain/planting";
+import { requiredTrayCount } from "@/shared/domain/planting";
+import { assertProductionTrayCount } from "@/features/tray-types/server/production-choice";
 
 type PlantingReader = Pick<Prisma.TransactionClient, "tbl_SeedPlanting">;
 
@@ -33,20 +31,13 @@ export async function deriveGraftingTrayCount(
   tx: PlantingReader,
   orderId: number,
   cells: number,
-  savedCells?: number | null,
 ) {
-  if (!isPermittedTrayCellCount(cells, savedCells)) {
-    throw new InputValidationError({
-      CellPerTrayNumber: ["تعداد حفره را از گزینه‌های سینی انتخاب کنید."],
-    });
-  }
-
   const plantedCounts = await readPlantedSeedCounts(tx, orderId);
-  const trays = requiredTrayCount(plantedCounts.get(orderId), cells);
-  if (trays === null) {
+  const seeds = plantedCounts.get(orderId);
+  if (requiredTrayCount(seeds, 1) === null) {
     throw new InputValidationError({
       OrderID: ["برای این سفارش هنوز مقدار بذر کاشته‌شده ثبت نشده است."],
     });
   }
-  return trays;
+  return assertProductionTrayCount(requiredTrayCount(seeds, cells));
 }

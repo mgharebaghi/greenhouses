@@ -7,7 +7,8 @@ export type GraftingFlattened = {
   GraftingDate: string;
   Technician: string;
   TrayNumber: number;
-  CellPerTrayNumber: number;
+  TrayTypeName: string;
+  TrayHoleNumber: number | "";
   PlantingBed: string;
   GraftingClamp: string;
   WorkerCount: number;
@@ -26,7 +27,10 @@ export async function graftingCSVData(
       ? `${item.technician.FirstName} ${item.technician.LastName}`
       : "",
     TrayNumber: item.TrayNumber || 0,
-    CellPerTrayNumber: item.CellPerTrayNumber || 0,
+    TrayTypeName: item.tray
+      ? item.tray.TrayTypeName || "سینی بدون نام"
+      : "تعیین نشده",
+    TrayHoleNumber: item.tray?.TrayHoleNumber ?? "",
     PlantingBed: item.PlantingBed || "",
     GraftingClamp: item.GraftingClamp || "",
     WorkerCount: item.workers?.length || 0,
@@ -39,7 +43,8 @@ export const headers = [
   { displayLabel: "تاریخ پیوند", key: "GraftingDate" },
   { displayLabel: "تکنسین", key: "Technician" },
   { displayLabel: "تعداد سینی", key: "TrayNumber" },
-  { displayLabel: "تعداد حفره", key: "CellPerTrayNumber" },
+  { displayLabel: "نوع سینی", key: "TrayTypeName" },
+  { displayLabel: "تعداد حفره", key: "TrayHoleNumber" },
   { displayLabel: "بستر کشت", key: "PlantingBed" },
   { displayLabel: "گیره", key: "GraftingClamp" },
   { displayLabel: "تعداد کارگر", key: "WorkerCount" },

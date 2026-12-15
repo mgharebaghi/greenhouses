@@ -110,7 +110,19 @@ export default function GraftingTable({ initialData, formData }: Props) {
       key: "Trays",
       render: (_: unknown, record: GraftingOperationWithDetails) => (
         <span className="text-xs">
-          {record.TrayNumber} سینی / {record.CellPerTrayNumber} حفره
+          {record.TrayNumber?.toLocaleString("fa-IR") ?? "—"} سینی
+          {record.tray ? (
+            <span className="block text-(--ui-muted-text)">
+              {record.tray.TrayTypeName || "سینی بدون نام"}
+              {record.tray.TrayHoleNumber != null
+                ? ` · ${record.tray.TrayHoleNumber.toLocaleString("fa-IR")} حفره`
+                : ""}
+            </span>
+          ) : (
+            <span className="block text-(--ui-muted-text)">
+              نوع سینی تعیین نشده
+            </span>
+          )}
         </span>
       ),
     },

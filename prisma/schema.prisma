@@ -120,10 +120,8 @@ model Tbl_SeedPlanting {
   SeedType             Boolean?
   PlantingDate         DateTime?             @db.Date
   SeedPlantingNumber   Int?
+  TrayID               Int?
   TrayNumber           Int?
-  CellPerTrayNumber    Int?
-  CellHeight           Int?
-  TrayMaterial         String?               @db.NVarChar(50)
   PlantingBed          String?               @db.NVarChar(50)
   PlantingBedRatio     Float?
   GerminationDate      DateTime?             @db.Date
@@ -131,6 +129,7 @@ model Tbl_SeedPlanting {
   Tbl_People_Companies Tbl_People_Companies? @relation(fields: [TechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_SeedPlanting_PeopleCompanies")
   Tbl_Greenhouses      Tbl_Greenhouses?      @relation(fields: [GreenhouseID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Greenhouses")
   Tbl_Orders           Tbl_Orders?           @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_Orders")
+  Tbl_TrayTypes        Tbl_TrayTypes?        @relation(fields: [TrayID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_SeedPlanting_Tbl_TrayTypes")
 }
 
 model Tbl_Warehouses {
@@ -268,10 +267,8 @@ model Tbl_GraftingOperation {
   OrderID              Int?
   ColdRoomExitDate     DateTime?             @db.Date
   GraftingDate         DateTime?             @db.Date
+  TrayID               Int?
   TrayNumber           Int?
-  CellPerTrayNumber    Int?
-  CellHeight           Int?
-  TrayMaterial         String?               @db.NVarChar(50)
   PlantingBed          String?               @db.NVarChar(50)
   PlantingBedRatio     Float?
   GraftingClamp        String?               @db.NVarChar(50)
@@ -279,6 +276,7 @@ model Tbl_GraftingOperation {
   GraftingTechnicianID Int?
   Tbl_People_Companies Tbl_People_Companies? @relation(fields: [GraftingTechnicianID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_GraftingOperation_PeopleCompanies")
   Tbl_Orders           Tbl_Orders?           @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftingOperation_Tbl_Orders")
+  Tbl_TrayTypes        Tbl_TrayTypes?        @relation(fields: [TrayID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_GraftingOperation_Tbl_TrayTypes")
   Tbl_GraftWorkers     Tbl_GraftWorkers[]
 }
 
@@ -312,4 +310,49 @@ model Tbl_People_Companies {
   Tbl_PeoplePosts                                            Tbl_PeoplePosts?        @relation(fields: [PostID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_People01_Tbl_PeoplePosts")
   Tbl_SeedPlanting                                           Tbl_SeedPlanting[]
   Tbl_Suppliers                                              Tbl_Suppliers[]
+  Tbl_TrayTypes                                              Tbl_TrayTypes[]
+}
+
+model Tbl_OrderDocuments {
+  ID            Int       @id(map: "PK_Tbl_OrderDocuments") @default(autoincrement())
+  OrderID       Int?
+  DocumentName  String?   @db.NVarChar(200)
+  DocumentType  String?   @db.NVarChar(50)
+  FileExtension String?   @db.NVarChar(20)
+  FilePath      String?   @db.NVarChar(500)
+  FileSizeBytes BigInt?
+  UploadedBy    Int?
+  UploadedAt    DateTime? @db.DateTime
+  Description   String?   @db.NVarChar(500)
+}
+
+model Tbl_OrderTrayRFID {
+  ID           Int       @id(map: "PK_OrderTrayRFID") @default(autoincrement())
+  OrderId      Int?
+  RFIDId       Int?
+  TrayNo       Int?
+  AssignedAt   DateTime?
+  UnassignedAt DateTime?
+  Status       String?   @db.NVarChar(30)
+}
+
+model Tbl_RFIDs {
+  ID            Int       @id(map: "PK_RFIDs") @default(autoincrement())
+  RFIDTagCode   String?   @db.NVarChar(100)
+  RFIDType      String?   @db.NVarChar(50)
+  Status        String?   @db.NVarChar(30)
+  DateAdded     DateTime? @db.DateTime
+  LastScannedAt DateTime? @db.DateTime
+}
+
+model Tbl_TrayTypes {
+  ID                    Int                     @id(map: "PK_Tbl_TrayTypes") @default(autoincrement())
+  TrayTypeName          String?                 @db.NVarChar(150)
+  TrayMaterial          String?                 @db.NVarChar(100)
+  TrayHoleNumber        Int?
+  TrayHoleVolume        Int?
+  ProducerID            Int?
+  Tbl_GraftingOperation Tbl_GraftingOperation[]
+  Tbl_SeedPlanting      Tbl_SeedPlanting[]
+  Tbl_People_Companies  Tbl_People_Companies?   @relation(fields: [ProducerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_TrayTypes_Tbl_People_Companies")
 }

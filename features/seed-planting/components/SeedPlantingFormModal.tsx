@@ -1,11 +1,15 @@
 "use client";
 
+import { PURE_PERLITE } from "@/shared/domain/planting";
+import ProductionTraySelect, {
+  ProductionTraySummary,
+  useProductionTrayOptions,
+} from "@/features/tray-types/components/ProductionTraySelect";
 import {
-  CELL_VOLUME_LABEL,
-  CELL_VOLUME_UNIT,
-  PURE_PERLITE,
-  trayCellOptions,
-} from "@/shared/domain/planting";
+  productionTrayRevision,
+  selectedProductionTray,
+} from "@/features/tray-types/domain/production-choice";
+
 import { loadFormOptions } from "@/shared/forms/load-options";
 
 import {
@@ -14,7 +18,6 @@ import {
   FormActions,
   FormGrid,
   FormItem,
-  FormLabel,
   InputNumber,
   Select,
 } from "@/shared/components/FormControls";
@@ -43,7 +46,7 @@ import {
   updateSeedPlanting,
 } from "@/features/seed-planting/actions";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 
 // Types
 type SelectOption = {
@@ -77,11 +80,19 @@ export default function SeedPlantingFormModal({
   const [mounted, setMounted] = useState(false);
 
   // State for the custom logic
-  const trayCountId = useId();
   const orderId = Form.useWatch("OrderID", form);
   const planted = Form.useWatch("SeedPlantingNumber", form);
-  const cells = Form.useWatch("CellPerTrayNumber", form);
-  const trayCount = seedPlantingTrayCount(planted, cells);
+  const catalog = useProductionTrayOptions(modalOpen);
+  const trayId: number | null | undefined = Form.useWatch("TrayID", form);
+  const selectedTray = selectedProductionTray(catalog.records, trayId);
+  const tray =
+    selectedTray ??
+    (trayId != null && catalog.loading && trayId === record?.TrayID
+      ? record?.tray
+      : null);
+  const trayCount =
+    seedPlantingTrayCount(planted, tray?.TrayHoleNumber) ??
+    ((trayId ?? null) === (record?.TrayID ?? null) ? record?.TrayNumber : null);
   const selectedOrder = orders.find((order) => order.ID === orderId);
   const [seedType, setSeedType] = useState<boolean | null>(null); // true = Scion, false = Rootstock
 
@@ -114,6 +125,7 @@ export default function SeedPlantingFormModal({
         // Populate form
         form.setFieldsValue({
           ...record,
+          TrayID: record.TrayID,
           TechnicianPersonID: record.TechnicianID ?? undefined,
           PlantingDate: record.PlantingDate ?? null,
           GerminationDate: record.GerminationDate ?? null,
@@ -138,7 +150,10 @@ export default function SeedPlantingFormModal({
   };
 
   const handleSubmit = async (
-    values: import("zod").input<typeof seedPlantingInputSchema>,
+    values: Omit<
+      import("zod").input<typeof seedPlantingInputSchema>,
+      "TrayRevision"
+    >,
   ) => {
     if (loading || savedForm.saved) return;
     await submitForm(
@@ -154,7 +169,19 @@ export default function SeedPlantingFormModal({
         setLoading(true);
         setModalMsg(null);
 
+        const chosen =
+          catalog.loading || catalog.error
+            ? undefined
+            : selectedProductionTray(catalog.records, values.TrayID);
+        if (!chosen) {
+          form.setFields([
+            { name: "TrayID", errors: ["نوع سینی معتبر انتخاب کنید."] },
+          ]);
+          return;
+        }
+
         const dataToSubmit = {
+          TrayRevision: productionTrayRevision(chosen),
           ...values,
           SeedType: seedType,
         };
@@ -167,6 +194,15 @@ export default function SeedPlantingFormModal({
         }
 
         applyFieldErrors(form, res);
+        if (
+          "fieldErrors" in res &&
+          typeof res.fieldErrors === "object" &&
+          res.fieldErrors &&
+          "TrayID" in res.fieldErrors
+        ) {
+          form.setFieldValue("TrayID", null);
+          catalog.reload();
+        }
         if (res.status === "ok") {
           await savedForm.complete(res.message, refreshData, handleClose);
         } else {
@@ -311,48 +347,15 @@ export default function SeedPlantingFormModal({
             />
           </FormItem>
 
-          <FormItem label="جنس سینی" name="TrayMaterial">
-            <Select
-              options={[
-                { label: "پلی اتیلن", value: "پلی اتیلن" },
-                { label: "پلی استیرن", value: "پلی استیرن" },
-              ]}
-            />
-          </FormItem>
-
           <FormItem
-            label="تعداد حفره"
-            name="CellPerTrayNumber"
-            rules={[{ required: true }]}
+            label="نوع سینی"
+            name="TrayID"
+            rules={[{ required: true, message: "نوع سینی را انتخاب کنید." }]}
           >
-            <Select options={trayCellOptions(record?.CellPerTrayNumber)} />
+            <ProductionTraySelect catalog={catalog} editing={isEdit} />
           </FormItem>
 
-          <FormItem
-            label={CELL_VOLUME_LABEL}
-            name="CellHeight"
-            rules={[{ required: true }]}
-          >
-            <InputNumber
-              min={0}
-
-              suffix={CELL_VOLUME_UNIT}
-            />
-          </FormItem>
-
-          <div className="min-w-0">
-            <FormLabel htmlFor={trayCountId}>تعداد سینی</FormLabel>
-            <output
-              id={trayCountId}
-              aria-label="تعداد سینی محاسبه‌شده"
-              className="flex min-h-8 items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100"
-            >
-              {trayCount == null ? "—" : trayCount.toLocaleString("fa-IR")}
-            </output>
-            <p className="mt-1 text-xs text-(--ui-muted-text)">
-              تعداد بذر کاشته‌شده ÷ حفرهٔ هر سینی، گرد به بالا
-            </p>
-          </div>
+          <ProductionTraySummary tray={tray} count={trayCount} />
         </FormGrid>
 
         {/* Section 3: Bedding Info */}

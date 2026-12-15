@@ -288,6 +288,8 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
     ColdRoomExitDate: new Date(),
     GraftingDate: new Date(),
     TrayNumber: 1,
+    TrayID: 5,
+    TrayRevision: "current",
     CellPerTrayNumber: 1,
     CellHeight: 1,
     TrayMaterial: "A",
@@ -297,10 +299,15 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
     TechnicianPersonID: 1,
     Workers: [{ PersonID: 2 }],
   };
-  assert.equal(
-    "TrayNumber" in createGraftingOperationSchema.parse(input),
-    false,
-  );
+  const parsed = createGraftingOperationSchema.parse(input);
+  for (const key of [
+    "TrayNumber",
+    "CellPerTrayNumber",
+    "CellHeight",
+    "TrayMaterial",
+  ]) {
+    assert.equal(key in parsed, false);
+  }
   assert.equal(
     createGraftingOperationSchema.safeParse({
       ...input,
@@ -311,7 +318,7 @@ test("grafting rejects duplicate people, fractional counts and oversized tool de
   assert.equal(
     createGraftingOperationSchema.safeParse({
       ...input,
-      CellPerTrayNumber: 1.5,
+      TrayID: 1.5,
     }).success,
     false,
   );

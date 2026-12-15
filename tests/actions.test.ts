@@ -5,6 +5,7 @@ import fs from "node:fs";
 import ts from "typescript";
 import type { GraftingListResponse } from "../features/grafting/types";
 import type { SeedPlantingDetails } from "../features/seed-planting/types/details";
+import { productionTrayRevision } from "../features/tray-types/domain/production-choice";
 import { createServerLoader } from "./helpers/server-loader";
 
 type Result = {
@@ -748,14 +749,33 @@ test("unavailable recovery storage blocks reads and all writes without touching 
   assert.equal(accesses, 0);
 });
 
+const catalogTray = {
+  ID: 52,
+  TrayTypeName: "Custom",
+  TrayHoleNumber: 19,
+  TrayHoleVolume: 5,
+  TrayMaterial: "PP",
+  ProducerID: null,
+};
+const alternateTray = { ...catalogTray, ID: 53, TrayHoleNumber: 10 };
+const trayChoice = {
+  TrayID: catalogTray.ID,
+  TrayRevision: productionTrayRevision(catalogTray),
+};
+const trayModel = {
+  findUnique: async ({ where }: { where: { ID: number } }) =>
+    [catalogTray, alternateTray].find((tray) => tray.ID === where.ID) ?? null,
+};
+
 const graftingInput = {
+  ...trayChoice,
   OrderID: 1,
   ColdRoomExitDate: new Date("2026-10-01"),
   GraftingDate: new Date("2026-10-02"),
   TrayNumber: 1,
-  CellPerTrayNumber: 24,
-  CellHeight: 5,
-  TrayMaterial: "",
+  CellPerTrayNumber: 999,
+  CellHeight: 999,
+  TrayMaterial: "forged",
   PlantingBed: "",
   GraftingClamp: "",
   GraftingStick: "",
@@ -832,7 +852,9 @@ test("grafting saves direct technician and worker IDs and preserves existing ass
   let technicianId: number | undefined;
   let trays: number | undefined;
   let plantedCount: number | null = 73;
+  const snapshots: { TrayID: number }[] = [];
   const tx = {
+    tbl_TrayTypes: trayModel,
     tbl_SeedPlanting: {
       groupBy: async (query: unknown) => {
         assert.deepEqual(query, {
@@ -864,25 +886,33 @@ test("grafting saves direct technician and worker IDs and preserves existing ass
     tbl_GraftingOperation: {
       findUniqueOrThrow: async () => ({
         OrderID: graftingInput.OrderID,
-        CellPerTrayNumber: 10,
+        TrayID: catalogTray.ID,
         GraftingTechnicianID: 2,
       }),
       create: async ({
         data,
       }: {
-        data: { GraftingTechnicianID: number; TrayNumber: number };
+        data: {
+          GraftingTechnicianID: number;
+          TrayNumber: number;
+        } & (typeof snapshots)[number];
       }) => {
         technicianId = data.GraftingTechnicianID;
         trays = data.TrayNumber;
+        snapshots.push(data);
         return { ID: 7 };
       },
       update: async ({
         data,
       }: {
-        data: { GraftingTechnicianID: number; TrayNumber: number };
+        data: {
+          GraftingTechnicianID: number;
+          TrayNumber: number;
+        } & (typeof snapshots)[number];
       }) => {
         technicianId = data.GraftingTechnicianID;
         trays = data.TrayNumber;
+        snapshots.push(data);
       },
     },
     tbl_GraftWorkers: {
@@ -908,6 +938,10 @@ test("grafting saves direct technician and worker IDs and preserves existing ass
   assert.equal(result.status, "ok");
   assert.equal(technicianId, 22);
   assert.equal(trays, 4);
+  assert.equal(snapshots[0].TrayID, catalogTray.ID);
+  for (const removed of ["CellPerTrayNumber", "CellHeight", "TrayMaterial"]) {
+    assert.equal(Object.hasOwn(snapshots[0], removed), false);
+  }
   assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 33 }]);
   plantedCount = 50;
   technicianId = undefined;
@@ -916,8 +950,10 @@ test("grafting saves direct technician and worker IDs and preserves existing ass
     (
       await update(7, {
         ...graftingInput,
+        TrayID: alternateTray.ID,
+        TrayRevision: productionTrayRevision(alternateTray),
         TechnicianPersonID: 22,
-        CellPerTrayNumber: 10,
+        CellPerTrayNumber: 13,
         Workers: [{ PersonID: 9 }, { PersonID: 33 }],
       })
     ).status,
@@ -925,10 +961,15 @@ test("grafting saves direct technician and worker IDs and preserves existing ass
   );
   assert.equal(technicianId, 22);
   assert.equal(trays, 5);
+  assert.equal(snapshots[1].TrayID, alternateTray.ID);
   assert.deepEqual(workers, [{ GraftingOperationID: 7, GraftWorkerID: 33 }]);
   assert.ok(
-    (await update(7, { ...graftingInput, CellPerTrayNumber: 13 })).fieldErrors
-      ?.CellPerTrayNumber,
+    (
+      await update(7, {
+        ...graftingInput,
+        TrayRevision: "stale",
+      })
+    ).fieldErrors?.TrayID,
   );
   plantedCount = null;
   assert.ok((await update(7, graftingInput)).fieldErrors?.OrderID);
@@ -938,6 +979,7 @@ test("grafting writes reject legal, unknown-type, and missing technicians but ac
   let technician: { Legal: boolean | null } | null = { Legal: true };
   const writes: unknown[] = [];
   const tx = {
+    tbl_TrayTypes: trayModel,
     tbl_SeedPlanting: {
       groupBy: async () => [{ OrderID: 1, _sum: { SeedPlantingNumber: 30 } }],
     },
@@ -1025,11 +1067,16 @@ test("grafting rejects an out-of-role new worker at save time in both create and
 });
 
 test("grafting edits preserve existing technician and worker assignments when omitted", async () => {
-  const saved = { OrderID: graftingInput.OrderID, GraftingTechnicianID: 16 };
+  const saved = {
+    OrderID: graftingInput.OrderID,
+    GraftingTechnicianID: 16,
+    TrayID: catalogTray.ID,
+  };
   let written: unknown;
   const loader = createServerLoader({
     $transaction: async (operation: (tx: unknown) => Promise<unknown>) =>
       operation({
+        tbl_TrayTypes: trayModel,
         tbl_SeedPlanting: {
           groupBy: async () => [
             { OrderID: 1, _sum: { SeedPlantingNumber: 30 } },
@@ -1198,6 +1245,9 @@ test("production read contracts keep displayed relations and exclude unrelated c
         project(
           {
             ID: 1,
+            TrayID: null,
+            TrayNumber: 123,
+            Tbl_TrayTypes: null,
             Tbl_Orders: {
               ID: 2,
               OrderCode: "O-2",
@@ -1217,6 +1267,9 @@ test("production read contracts keep displayed relations and exclude unrelated c
         project(
           {
             ID: 4,
+            TrayID: catalogTray.ID,
+            TrayNumber: 321,
+            Tbl_TrayTypes: { ...catalogTray, Tbl_People_Companies: person },
             SeedType: false,
             PlantingDate: new Date("2026-07-01"),
             Tbl_People_Companies: person,
@@ -1245,6 +1298,15 @@ test("production read contracts keep displayed relations and exclude unrelated c
   const grafting = (await getGrafting()).data?.[0];
   const planting = (await getPlanting())[0];
   assert.equal(grafting?.order?.OrderCode, "O-2");
+  assert.equal(grafting?.TrayID, null);
+  assert.equal(grafting?.tray, null);
+  assert.equal(grafting?.TrayNumber, 123);
+  assert.equal(planting.TrayID, catalogTray.ID);
+  assert.equal(planting.TrayNumber, 321);
+  assert.deepEqual(planting.tray, {
+    ...catalogTray,
+    producerName: "Test Person",
+  });
   assert.deepEqual(grafting?.workers[0].person, {
     ID: 14,
     FirstName: "Test",
@@ -1620,16 +1682,26 @@ test("order edit retains existing customer and manager references when omitted, 
 });
 
 test("seed planting create and edit assign a natural technician by registry ID", async () => {
-  const writes: { TechnicianID: number; TrayNumber: number }[] = [];
+  const writes: {
+    TechnicianID: number;
+    TrayNumber: number;
+    TrayID: number;
+  }[] = [];
+  let tray:
+    | (Omit<typeof catalogTray, "TrayHoleNumber"> & {
+        TrayHoleNumber: number | null;
+      })
+    | null = catalogTray;
   const save = async ({ data }: { data: (typeof writes)[number] }) =>
     writes.push(data);
   const tx = {
+    tbl_TrayTypes: { findUnique: async () => tray },
     tbl_People_Companies: {
       findUnique: async ({ where }: { where: { ID: number } }) =>
         where.ID === 44 ? { Legal: true } : { Legal: false },
     },
     tbl_SeedPlanting: {
-      findUniqueOrThrow: async () => ({ OrderID: 1, CellPerTrayNumber: 100 }),
+      findUniqueOrThrow: async () => ({ OrderID: 1, TrayID: null }),
       create: save,
       update: save,
     },
@@ -1645,9 +1717,11 @@ test("seed planting create and edit assign a natural technician by registry ID",
     OrderID: 1,
     SeedType: false,
     SeedPlantingNumber: 151,
+    ...trayChoice,
     TrayNumber: 999,
-    CellPerTrayNumber: 72,
+    CellPerTrayNumber: 1,
     CellHeight: 2,
+    TrayMaterial: "forged",
   };
   assert.ok(
     (await create({ ...input, TechnicianPersonID: 44 })).fieldErrors
@@ -1666,19 +1740,22 @@ test("seed planting create and edit assign a natural technician by registry ID",
       ?.TechnicianPersonID,
   );
   assert.ok(
-    (await create({ ...input, CellPerTrayNumber: 100 })).fieldErrors
-      ?.CellPerTrayNumber,
+    (await create({ ...input, TrayID: undefined })).fieldErrors?.TrayID,
   );
+  assert.ok((await update(1, { ...input, TrayID: null })).fieldErrors?.TrayID);
+  tray = alternateTray;
   assert.equal(
     (
       await update(1, {
         ...input,
         TechnicianPersonID: 42,
-        CellPerTrayNumber: 100,
+        TrayID: alternateTray.ID,
+        TrayRevision: productionTrayRevision(alternateTray),
       })
     ).status,
     "ok",
   );
+  tray = catalogTray;
   assert.equal(
     (
       await update(1, {
@@ -1692,12 +1769,37 @@ test("seed planting create and edit assign a natural technician by registry ID",
   assert.deepEqual(
     writes.map(({ TechnicianID, TrayNumber }) => [TechnicianID, TrayNumber]),
     [
-      [41, 3],
-      [42, 3],
-      [42, 2],
+      [41, 8],
+      [42, 8],
+      [42, 16],
       [42, 0],
     ],
   );
+  assert.deepEqual(
+    writes.map(({ TrayID }) => TrayID),
+    [52, 52, 53, 52],
+  );
+  for (const removed of ["CellPerTrayNumber", "CellHeight", "TrayMaterial"]) {
+    assert.equal(Object.hasOwn(writes[0], removed), false);
+  }
+  for (const TrayHoleNumber of [0, -1, null, 2_147_483_648]) {
+    const invalid = { ...catalogTray, TrayHoleNumber };
+    tray = invalid;
+    assert.ok(
+      (
+        await create({
+          ...input,
+          TrayRevision: productionTrayRevision(invalid),
+        })
+      ).fieldErrors?.TrayID,
+    );
+  }
+  assert.ok((await create({ ...input, TrayID: -1 })).fieldErrors?.TrayID);
+  tray = { ...catalogTray, TrayHoleVolume: 99 };
+  assert.ok((await create(input)).fieldErrors?.TrayID);
+  tray = null;
+  assert.ok((await create(input)).fieldErrors?.TrayID);
+  assert.equal(writes.length, 4);
 });
 
 test("production edits reject a different order before any write and leave the saved order out of the update", async () => {
@@ -1706,12 +1808,17 @@ test("production edits reject a different order before any write and leave the s
   const model = {
     findUniqueOrThrow: async ({ where }: { where: { ID: number } }) => {
       assert.equal(where.ID, 7);
-      return { OrderID: savedOrderId, GraftingTechnicianID: 4 };
+      return {
+        OrderID: savedOrderId,
+        GraftingTechnicianID: 4,
+        TrayID: catalogTray.ID,
+      };
     },
     update: async ({ data }: { data: Record<string, unknown> }) =>
       writes.push(data),
   };
   const tx = {
+    tbl_TrayTypes: trayModel,
     tbl_SeedPlanting: {
       ...model,
       groupBy: async () => [{ OrderID: 1, _sum: { SeedPlantingNumber: 73 } }],
@@ -1737,8 +1844,7 @@ test("production edits reject a different order before any write and leave the s
         SeedType: false,
         SeedPlantingNumber: 40,
         TrayNumber: 999,
-        CellPerTrayNumber: 72,
-        CellHeight: 2,
+        ...trayChoice,
       },
     ],
     [
