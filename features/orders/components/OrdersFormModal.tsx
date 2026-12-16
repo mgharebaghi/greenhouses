@@ -23,11 +23,19 @@ import { applyFieldErrors } from "@/shared/forms/field-errors";
 import { submitForm, type RefreshFormList } from "@/shared/forms/submit";
 import useSavedForm from "@/shared/forms/useSavedForm";
 
+import { previewOrderCode } from "@/features/orders/actions";
+import DocumentUploadFeedback from "./DocumentUploadFeedback";
 import {
-  createOrder,
-  previewOrderCode,
-  updateOrder,
-} from "@/features/orders/actions";
+  emptyDocumentEdits,
+  OrderDocumentEditor,
+  type DocumentEdits,
+} from "./OrderDocuments";
+import {
+  openDocumentSubmission,
+  sendDocumentSubmission,
+  submissionUrl,
+  type UploadState,
+} from "./document-upload";
 import { getOrderPersonOptions } from "@/features/people/actions";
 import PersonSelect from "@/features/people/components/PersonSelect";
 import { nationalIdentifierLabel } from "@/features/people/domain/options";
@@ -38,7 +46,7 @@ import { supplierName } from "@/features/suppliers/domain/name";
 
 import { CheckCircleOutlined } from "@ant-design/icons";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function seedProducer(
   pkg: Pick<SeedPackageOption, "ProducerCompany" | "supplier">,
@@ -65,6 +73,13 @@ export default function OrdersFormModal({
   const [form] = Form.useForm();
   const savedForm = useSavedForm();
   const [internalLoading, setInternalLoading] = useState(false);
+  const submitting = useRef(false);
+  const submission = useRef<{ token: string; body: FormData } | null>(null);
+  const abortUpload = useRef<AbortController | null>(null);
+  const [edits, setEdits] = useState<DocumentEdits>(emptyDocumentEdits);
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const [uncertain, setUncertain] = useState(false);
+  const [retryBlocked, setRetryBlocked] = useState(false);
   const [message, setMessage] = useState<{
     status: "ok" | "error";
     message: string;
@@ -232,32 +247,105 @@ export default function OrdersFormModal({
   };
 
   const handleFinish = async (values: z.input<typeof orderUpdateSchema>) => {
-    if (internalLoading || savedForm.saved) return;
+    if (submitting.current || savedForm.saved || retryBlocked) return;
+    submitting.current = true;
     await submitForm(
       async () => {
         setInternalLoading(true);
         setMessage(null);
-
-        const result =
-          isEditMode && data?.ID
-            ? await updateOrder(data.ID, values)
-            : await createOrder(values);
-
-        applyFieldErrors(form, result);
+        const url = submissionUrl(data?.ID ?? null);
+        if (!submission.current) {
+          if (
+            [...edits.added, ...edits.edited].some((item) => !item.name.trim())
+          ) {
+            setMessage({
+              status: "error",
+              message: "نام تمام اسناد را وارد کنید.",
+            });
+            return;
+          }
+          const ready = await openDocumentSubmission(url);
+          if (!("token" in ready) || !ready.token) {
+            setMessage({
+              status: "error",
+              message: ready.message ?? "آماده‌سازی ثبت انجام نشد.",
+            });
+            return;
+          }
+          const body = new FormData();
+          body.set("order", JSON.stringify(values));
+          body.set(
+            "documents",
+            JSON.stringify({
+              add: edits.added.map(({ name, type, description }) => ({
+                name,
+                type,
+                description,
+              })),
+              remove: edits.removed,
+              edit: edits.edited.filter(
+                (item) => !edits.removed.includes(item.id),
+              ),
+            }),
+          );
+          for (const item of edits.added) body.append("file", item.file);
+          submission.current = { token: ready.token, body };
+        }
+        const { token, body } = submission.current;
+        const abort = new AbortController();
+        abortUpload.current = abort;
+        let result;
+        try {
+          result = await sendDocumentSubmission(
+            url,
+            token,
+            body,
+            abort.signal,
+            setUpload,
+          );
+        } catch {
+          setUncertain(true);
+          setMessage({
+            status: "error",
+            message:
+              "پاسخ سرور نرسید. برای بررسی یا تلاش دوباره، همان فرم را دوباره ذخیره کنید؛ درخواست قبلی تکراری ثبت نمی‌شود.",
+          });
+          return;
+        }
+        setUpload(null);
         if (result.status === "ok") {
+          submission.current = null;
+          setUncertain(false);
           await savedForm.complete(result.message, refreshData, handleClose);
         } else {
-          setMessage({ status: "error", message: result.message });
+          const pending = result.pending === true;
+          const blocked = result.retryBlocked === true;
+          setUncertain(pending || blocked);
+          setRetryBlocked(blocked);
+          if (!pending && !blocked) submission.current = null;
+          applyFieldErrors(form, result);
+          setMessage({
+            status: "error",
+            message: result.fieldErrors?.documents?.[0] ?? result.message,
+          });
         }
       },
       (feedback) => setMessage(feedback),
       () => {
+        abortUpload.current = null;
+        setUpload(null);
+        submitting.current = false;
         setInternalLoading(false);
       },
     );
   };
 
   const handleClose = () => {
+    submission.current = null;
+    setEdits(emptyDocumentEdits);
+    setUncertain(false);
+    setRetryBlocked(false);
+    savedForm.reset();
     setOpen(false);
     setSuggestedCode(null);
     setMessage(null);
@@ -360,6 +448,41 @@ export default function OrdersFormModal({
             message={message}
             onCancel={handleClose}
             loading={internalLoading}
+            submitDisabled={retryBlocked}
+            leadingAction={
+              open && (
+                <OrderDocumentEditor
+                  key={data?.ID ?? "new"}
+                  orderId={data?.ID ?? null}
+                  edits={edits}
+                  onChange={setEdits}
+                  disabled={
+                    internalLoading || uncertain || Boolean(savedForm.saved)
+                  }
+                />
+              )
+            }
+            statusContent={
+              upload ? (
+                edits.added.length > 0 ? (
+                  <DocumentUploadFeedback
+                    mode="upload"
+                    state={upload}
+                    alsoDeleting={edits.removed.length > 0}
+                    cancel={() => abortUpload.current?.abort()}
+                  />
+                ) : edits.removed.length > 0 ? (
+                  <DocumentUploadFeedback mode="delete" />
+                ) : null
+              ) : !savedForm.saved &&
+                (edits.added.length > 0 || edits.removed.length > 0) ? (
+                <DocumentUploadFeedback
+                  mode="pending"
+                  added={edits.added.length}
+                  removed={edits.removed.length}
+                />
+              ) : null
+            }
             editing={isEditMode}
           />
         }

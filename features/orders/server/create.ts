@@ -9,6 +9,7 @@ import { prisma } from "@/server/db/prisma";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 import type { OrderCreateRes } from "../types";
+import { prepareDocumentChanges, saveDocumentChanges } from "./documents";
 import { nextOrderCode } from "./order-code";
 
 export async function previewOrderCode(): Promise<
@@ -22,10 +23,14 @@ export async function previewOrderCode(): Promise<
   }
 }
 
-export async function createOrder(input: unknown): Promise<OrderCreateRes> {
+export async function createOrder(
+  input: unknown,
+  documents?: FormData,
+): Promise<OrderCreateRes> {
   try {
     await requireSession();
     const data = parseInput(orderInputSchema, input);
+    const changes = await prepareDocumentChanges(documents, true);
     const order = await serializableTransaction(async (tx) => {
       const CustomerID = await requirePersonId(tx, data.CustomerPersonID, {
         kind: "both",
@@ -36,7 +41,7 @@ export async function createOrder(input: unknown): Promise<OrderCreateRes> {
         field: "ManagerPersonID",
       });
       const OrderCode = await nextOrderCode(tx);
-      return tx.tbl_Orders.create({
+      const created = await tx.tbl_Orders.create({
         data: {
           OrderCode,
           CustomerID,
@@ -49,6 +54,8 @@ export async function createOrder(input: unknown): Promise<OrderCreateRes> {
         },
         select: { ID: true, OrderCode: true },
       });
+      await saveDocumentChanges(tx, created.ID, changes);
+      return created;
     });
 
     revalidatePath("/dashboard/orders");

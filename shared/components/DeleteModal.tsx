@@ -10,6 +10,7 @@ export type DeleteModalProps = {
   name?: string;
   onDelete?: (id: number) => void | Promise<void>;
   deleteLoading?: boolean;
+  description?: string;
   msg?: string;
   setMsg?: (msg: string) => void;
 };
@@ -21,6 +22,7 @@ export default function DeleteModal({
   name,
   onDelete,
   deleteLoading,
+  description,
   msg,
   setMsg,
 }: DeleteModalProps) {
@@ -97,8 +99,8 @@ export default function DeleteModal({
             اطمینان دارید؟
           </p>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-3">
-            با تأیید این عملیات، تمامی داده‌های مرتبط به صورت دائمی از سیستم پاک
-            خواهند شد.
+            {description ??
+              "با تأیید این عملیات، تمامی داده‌های مرتبط به صورت دائمی از سیستم پاک خواهند شد."}
           </p>
         </div>
 

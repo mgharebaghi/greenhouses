@@ -1,22 +1,29 @@
 "use server";
 import { actionError } from "@/server/actions/errors";
+import type { ActionResult } from "@/shared/contracts/action-result";
 import { requireSession } from "@/server/auth/require-session";
 import {
   InputValidationError,
   parseInput,
   recordIdSchema,
 } from "@/shared/validation/input";
+import { prepareDocumentChanges, saveDocumentChanges } from "./documents";
 import { orderUpdateSchema } from "../schema";
 
 import { requirePersonId } from "@/features/people/server/registry";
 import { serializableTransaction } from "@/server/db/transaction";
 import { revalidatePath } from "next/cache";
 
-export async function updateOrder(id: number, input: unknown) {
+export async function updateOrder(
+  id: number,
+  input: unknown,
+  documents?: FormData,
+): Promise<ActionResult> {
   try {
     await requireSession();
     const data = parseInput(orderUpdateSchema, input);
     parseInput(recordIdSchema, id);
+    const changes = await prepareDocumentChanges(documents, false);
     await serializableTransaction(async (tx) => {
       if (
         data.CustomerPersonID === undefined ||
@@ -49,7 +56,7 @@ export async function updateOrder(id: number, input: unknown) {
               kind: "natural",
               field: "ManagerPersonID",
             });
-      return tx.tbl_Orders.update({
+      await tx.tbl_Orders.update({
         where: { ID: id },
         data: {
           CustomerID,
@@ -61,6 +68,7 @@ export async function updateOrder(id: number, input: unknown) {
           ScionID: data.ScionID,
         },
       });
+      await saveDocumentChanges(tx, id, changes);
     });
 
     revalidatePath("/dashboard/orders");
