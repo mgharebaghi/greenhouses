@@ -27,9 +27,14 @@ export default function PrintQrLabel({
     8,
     Math.min(captionLimit, Math.round(lineDots) - 1),
   );
-  const captions = lines.map((line) =>
+  const captions = lines.map((line, index) =>
     side === 10
-      ? dotCaption(line, Math.round(side * DOTS_PER_MM), captionDots)
+      ? dotCaption(
+          line,
+          Math.round(side * DOTS_PER_MM),
+          captionDots,
+          index === 1,
+        )
       : null,
   );
   // Snap the ink origin to the printer grid inside the fixed white square.

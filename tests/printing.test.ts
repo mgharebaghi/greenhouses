@@ -6,6 +6,7 @@ import OrderCertificate from "../features/orders/components/printing/OrderCertif
 import {
   DEFAULT_LABEL,
   DEFAULT_QR_SIZE,
+  DOTS_PER_MM,
   LABEL_SIZES,
   QR_LABEL_SIZES,
   prepareLabel,
@@ -152,7 +153,7 @@ for (const personCode of [undefined, "P-42"]) {
         assert.equal(html.match(/>A&lt;7 \(R\)<\/text>/g)?.length, count);
         if (personCode)
           assert.equal(
-            html.match(/(?:>P-42<\/text>|aria-label="P-42")/g)?.length,
+            html.match(/(?:>G:P-42<\/text>|aria-label="G:P-42")/g)?.length,
             count,
           );
         const xs = l.positions.map((p) => p.x),
@@ -269,7 +270,7 @@ test("compact captions stay within each QR and outside its quiet zone", () => {
     assert.ok(label);
     assert.deepEqual(
       label.lines,
-      personCode ? ["A<7 (R)", "P-42"] : ["A<7 (R)"],
+      personCode ? ["A<7 (R)", "G:P-42"] : ["A<7 (R)"],
     );
     assert.equal(label.positions[1].x - label.positions[0].x, 12);
     assert.ok(label.fontSize <= 1.5);
@@ -309,7 +310,7 @@ test("10 mm stock accepts one captioned or full-bleed QR and preserves the paylo
   }
 });
 
-test("60 by 40 roll prints the original codes without adding identifiers", () => {
+test("60 by 40 roll prefixes only the worker caption", () => {
   assert.equal(DEFAULT_LABEL, "60mm 40mm");
   for (const personCode of [undefined, "G-004"]) {
     const { label } = prepareLabel({
@@ -321,7 +322,10 @@ test("60 by 40 roll prints the original codes without adding identifiers", () =>
       qrSize: "10mm",
     });
     assert.ok(label);
-    assert.deepEqual(label.lines, personCode ? ["O-001", "G-004"] : ["O-001"]);
+    assert.deepEqual(
+      label.lines,
+      personCode ? ["O-001", "G:G-004"] : ["O-001"],
+    );
     assert.equal(label.side, 10);
     assert.equal(label.positions[0].x, 25);
   }
@@ -346,8 +350,8 @@ test("10 mm codes use whole dots and retain their original text on both labels",
     assert.equal(html.match(/data-caption=/g)?.length, label.lines.length);
     assert.equal(label.side, 10);
     assert.equal(label.extent, 40);
-    for (const line of label.lines) {
-      const glyphs = dotCaption(line, 80);
+    for (const [index, line] of label.lines.entries()) {
+      const glyphs = dotCaption(line, 80, 8, index === 1);
       assert.ok(glyphs && glyphs.width <= 78);
       assert.ok(html.includes('aria-label="' + line + '"'));
     }
@@ -402,5 +406,28 @@ test("60 by 40 holds up to fifteen 10 mm codes including their captions", () => 
       prepareLabel({ ...sample, personCode, paper: DEFAULT_LABEL, count: 16 })
         .error,
     );
+  }
+});
+
+test("worker prefix is idempotent and never changes the QR or order caption", () => {
+  for (const count of [1, 4, 12, 15]) {
+    const input = { ...sample, paper: DEFAULT_LABEL, qrSize: "10mm", count };
+    const order = prepareLabel(input).label;
+    assert.ok(order);
+    assert.deepEqual(order.lines, ["A<7 (R)"]);
+    for (const personCode of ["001025", "G:001025"]) {
+      const worker = prepareLabel({ ...input, personCode }).label;
+      assert.ok(worker);
+      assert.deepEqual(worker.lines, ["A<7 (R)", "G:001025"]);
+      assert.equal(worker.url, order.url);
+      assert.equal(worker.path, order.path);
+      const caption = dotCaption(
+        worker.lines[1],
+        Math.round(worker.side * DOTS_PER_MM),
+        8,
+        true,
+      );
+      assert.ok(caption);
+    }
   }
 });

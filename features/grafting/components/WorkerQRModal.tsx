@@ -15,14 +15,12 @@ interface WorkerQRModalProps {
   open: boolean;
   onClose: () => void;
   workerData: WorkerLabelData | null;
-  printOnly?: boolean;
 }
 
 export default function WorkerQRModal({
   open,
   onClose,
   workerData,
-  printOnly = false,
 }: WorkerQRModalProps) {
   if (!open || !workerData) return null;
 
@@ -40,11 +38,6 @@ export default function WorkerQRModal({
         { label: "نام پیوندزن", value: workerData.workerName },
         { label: "کد ملی", value: workerData.nationalCode },
       ]}
-      downloadFilename={
-        printOnly
-          ? undefined
-          : `QR-Worker-${workerData.personCode || "worker"}.png`
-      }
     />
   );
 }
