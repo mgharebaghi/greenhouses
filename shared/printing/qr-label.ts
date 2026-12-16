@@ -126,7 +126,8 @@ export function prepareLabel({
           ? "G"
           : "";
   const lines = [orderCode + (suffix ? " (" + suffix + ")" : "")];
-  if (personCode !== undefined) lines.push(personCode);
+  if (personCode !== undefined)
+    lines.push(personCode.startsWith("G:") ? personCode : `G:${personCode}`);
   const small = paper === SMALL_LABEL;
   if (small && (count !== 1 || !["10mm", "full"].includes(qrSize)))
     return { error: "روی برچسب ۱۰×۱۰ فقط یک QR جا می‌شود." };

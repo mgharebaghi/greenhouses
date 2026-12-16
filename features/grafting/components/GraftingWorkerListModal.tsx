@@ -1,17 +1,17 @@
 "use client";
 
-import {
-  PrinterOutlined,
-  SearchOutlined,
-  TeamOutlined,
-} from "@ant-design/icons";
-import { Input } from "antd";
+import { PrinterOutlined, TeamOutlined } from "@ant-design/icons";
 import { useState } from "react";
-import { matchesPersonOption } from "@/features/people/domain/options";
 import { orderCustomerLabel } from "@/shared/components/OrderCustomerIdentity";
 import DetailModal from "@/shared/components/DetailModal";
 import GreenhouseButton from "@/shared/components/GreenhouseButton";
+import { matchesWorker } from "../domain/worker-selection";
 import type { GraftingOperationWithDetails } from "../types";
+import {
+  WorkerCard,
+  WorkerCardGrid,
+  WorkerSearch,
+} from "./GraftingWorkerCards";
 import WorkerQRModal, { type WorkerLabelData } from "./WorkerQRModal";
 
 interface Props {
@@ -33,12 +33,7 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
       personCode: person?.PersonCode,
       nationalCode: person?.NationalCode,
     }))
-    .filter(({ name, personCode, nationalCode }) =>
-      matchesPersonOption(
-        search,
-        [name, personCode, nationalCode].filter(Boolean).join(" "),
-      ),
-    );
+    .filter((worker) => matchesWorker(search, worker));
 
   return (
     <>
@@ -53,16 +48,7 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
         icon={<TeamOutlined />}
         width={850}
       >
-        {total > 0 && (
-          <Input
-            aria-label="جست‌وجوی پیوندزن"
-            placeholder="نام، کد پیوندزن یا کد ملی"
-            prefix={<SearchOutlined aria-hidden="true" />}
-            allowClear
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        )}
+        {total > 0 && <WorkerSearch value={search} onChange={setSearch} />}
         <p className="record-detail-label text-sm" aria-live="polite">
           {workers.length.toLocaleString("fa-IR")}
           {workers.length !== total &&
@@ -70,41 +56,12 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
           پیوندزن
         </p>
         {workers.length ? (
-          <ul className="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 md:grid-cols-3">
-            {workers.map(({ id, position, name, personCode, nationalCode }) => {
+          <WorkerCardGrid>
+            {workers.map((worker) => {
+              const { id, position, name, personCode, nationalCode } = worker;
               const workerName = name || "نام ثبت نشده";
               return (
-                <li
-                  key={id}
-                  className="record-detail-section flex min-w-0 flex-col gap-3 rounded-xl border p-3"
-                >
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
-                    >
-                      {position.toLocaleString("fa-IR")}
-                    </span>
-                    <p className="min-w-0 break-words text-sm font-semibold">
-                      {workerName}
-                    </p>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 px-2.5 py-2 dark:bg-slate-800/70">
-                    <div className="min-w-0">
-                      <dt className="record-detail-label text-xs">
-                        کد پیوندزن
-                      </dt>
-                      <dd className="mt-0.5 font-mono text-xs font-medium [overflow-wrap:anywhere]">
-                        <bdi dir="ltr">{personCode || "—"}</bdi>
-                      </dd>
-                    </div>
-                    <div className="min-w-0">
-                      <dt className="record-detail-label text-xs">کد ملی</dt>
-                      <dd className="mt-0.5 font-mono text-xs font-medium [overflow-wrap:anywhere]">
-                        <bdi dir="ltr">{nationalCode || "—"}</bdi>
-                      </dd>
-                    </div>
-                  </dl>
+                <WorkerCard key={id} worker={worker} position={position}>
                   <GreenhouseButton
                     fullWidth
                     text="چاپ QR"
@@ -124,10 +81,10 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
                       });
                     }}
                   />
-                </li>
+                </WorkerCard>
               );
             })}
-          </ul>
+          </WorkerCardGrid>
         ) : (
           <p className="record-detail-section rounded-xl border p-4 text-center text-sm">
             {total
@@ -140,7 +97,6 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
         open={workerLabel !== null}
         workerData={workerLabel}
         onClose={() => setWorkerLabel(null)}
-        printOnly
       />
     </>
   );

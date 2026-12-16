@@ -46,10 +46,15 @@ const glyphs: Record<string, number[]> = {
 };
 
 // Return to normal SVG text for longer, mixed-case or non-Latin codes.
-export function dotCaption(line: string, maxDots: number, height = 8) {
+export function dotCaption(
+  line: string,
+  maxDots: number,
+  height = 8,
+  workerCaption = false,
+) {
   const columns: number[] = [];
   for (const char of line) {
-    const glyph = glyphs[char];
+    const glyph = workerCaption && char === ":" ? [0x24, 0x24] : glyphs[char];
     if (!glyph) return null;
     if (columns.length) columns.push(0);
     columns.push(...glyph);
