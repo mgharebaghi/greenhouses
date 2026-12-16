@@ -198,6 +198,7 @@ model Tbl_Orders {
   ScionID                                                              Int?
   QRCode                                                               Bytes?
   Tbl_GraftingOperation                                                Tbl_GraftingOperation[]
+  Tbl_OrderDocuments                                                   Tbl_OrderDocuments[]
   Tbl_People_Companies_Tbl_Orders_ProjectManagerToTbl_People_Companies Tbl_People_Companies?    @relation("Tbl_Orders_ProjectManagerToTbl_People_Companies", fields: [ProjectManager], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Orders_ProjectManager_PeopleCompanies")
   Tbl_People_Companies_Tbl_Orders_CustomerIDToTbl_People_Companies     Tbl_People_Companies?    @relation("Tbl_Orders_CustomerIDToTbl_People_Companies", fields: [CustomerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_People_Companies")
   Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage                  Tbl_SeedPackage?         @relation("Tbl_Orders_ScionIDToTbl_SeedPackage", fields: [ScionID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage")
@@ -314,16 +315,16 @@ model Tbl_People_Companies {
 }
 
 model Tbl_OrderDocuments {
-  ID            Int       @id(map: "PK_Tbl_OrderDocuments") @default(autoincrement())
+  ID            Int         @id(map: "PK_Tbl_OrderDocuments") @default(autoincrement())
   OrderID       Int?
-  DocumentName  String?   @db.NVarChar(200)
-  DocumentType  String?   @db.NVarChar(50)
-  FileExtension String?   @db.NVarChar(20)
-  FilePath      String?   @db.NVarChar(500)
+  DocumentName  String?     @db.NVarChar(200)
+  DocumentType  String?     @db.NVarChar(50)
+  FileExtension String?     @db.NVarChar(20)
   FileSizeBytes BigInt?
-  UploadedBy    Int?
-  UploadedAt    DateTime? @db.DateTime
-  Description   String?   @db.NVarChar(500)
+  UploadedAt    DateTime?   @db.DateTime
+  Description   String?     @db.NVarChar(500)
+  FileContent   Bytes?
+  Tbl_Orders    Tbl_Orders? @relation(fields: [OrderID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderDocuments_Tbl_Orders")
 }
 
 model Tbl_OrderTrayRFID {

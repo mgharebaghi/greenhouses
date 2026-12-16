@@ -49,10 +49,15 @@ export default function OrdersTable({
     open: boolean;
     data: OrderDetails | null;
   }>({ open: false, data: null });
-  const [detailModal, setDetailModal] = useState<{
-    open: boolean;
-    data: OrderDetails | null;
-  }>({ open: false, data: null });
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  const [detailRevision, setDetailRevision] = useState(0);
+  const selectedDetail =
+    data.find((order) => order.ID === detailOrderId) ?? null;
+  const refreshAfterSave: RefreshFormList = async () => {
+    const refreshed = await refreshData();
+    if (refreshed !== false) setDetailRevision((value) => value + 1);
+    return refreshed;
+  };
 
   const handleDelete = async (id: number) => {
     await runDeletion(
@@ -70,9 +75,7 @@ export default function OrdersTable({
   };
 
   const columns = [
-    detailsColumn<OrderDetails>((record) =>
-      setDetailModal({ open: true, data: record }),
-    ),
+    detailsColumn<OrderDetails>((record) => setDetailOrderId(record.ID)),
     {
       title: "QR Code",
       key: "QRCode",
@@ -171,7 +174,7 @@ export default function OrdersTable({
         open={formModal.open}
         setOpen={(open: boolean) => setFormModal((prev) => ({ ...prev, open }))}
         data={formModal.data}
-        refreshData={refreshData}
+        refreshData={refreshAfterSave}
       />
 
       <OrdersQRModal
@@ -181,9 +184,10 @@ export default function OrdersTable({
       />
 
       <OrdersDetailModal
-        open={detailModal.open}
-        onClose={() => setDetailModal((prev) => ({ ...prev, open: false }))}
-        data={detailModal.data}
+        open={selectedDetail !== null}
+        onClose={() => setDetailOrderId(null)}
+        data={selectedDetail}
+        revision={detailRevision}
       />
 
       <DeleteModal

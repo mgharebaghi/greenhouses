@@ -296,6 +296,8 @@ export function FormActions({
   submitDisabled = false,
   nextStep = false,
   onBack,
+  leadingAction,
+  statusContent,
 }: {
   message?: ActionMessage | null;
   onCancel: () => void;
@@ -304,6 +306,8 @@ export function FormActions({
   submitDisabled?: boolean;
   nextStep?: boolean;
   onBack?: () => void;
+  leadingAction?: ReactNode;
+  statusContent?: ReactNode;
 }) {
   const submission = useContext(FormSubmission);
   const saved = submission?.saved;
@@ -312,6 +316,12 @@ export function FormActions({
   const submitLabel = editing ? "ذخیره تغییرات" : "ثبت";
   return (
     <div className="record-form-actions">
+      {leadingAction}
+      {statusContent && (
+        <div className="min-w-0 flex-1 basis-full sm:basis-48">
+          {statusContent}
+        </div>
+      )}
       <FormFeedback
         message={saved ? { status: "ok", message: saved.message } : message}
         detail={

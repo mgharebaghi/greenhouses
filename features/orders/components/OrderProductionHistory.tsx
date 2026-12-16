@@ -1,7 +1,7 @@
 "use client";
 
 import { ApartmentOutlined } from "@ant-design/icons";
-import { useCallback, useId } from "react";
+import { useCallback, useId, useLayoutEffect, useRef } from "react";
 import DataLoadError from "@/shared/components/DataLoadError";
 import { formatPersianDate } from "@/shared/dates/calendar";
 import useRemoteList from "@/shared/hooks/useRemoteList";
@@ -115,10 +115,14 @@ function StageDetails({ stage }: { stage: OrderProductionStage }) {
 
 export default function OrderProductionHistory({
   orderId,
+  className = "",
 }: {
   orderId: number;
+  className?: string;
 }) {
   const heading = useId();
+  const viewport = useRef<HTMLDivElement>(null);
+  const currentStage = useRef<HTMLLIElement>(null);
   const loadHistory = useCallback(async () => {
     const history = await getOrderProductionHistory(orderId);
     if (!history) throw new Error("Order no longer exists");
@@ -126,11 +130,30 @@ export default function OrderProductionHistory({
   }, [orderId]);
   const { data, loading, error, refresh } = useRemoteList(loadHistory);
 
+  useLayoutEffect(() => {
+    const scroll = viewport.current;
+    const stage = currentStage.current;
+    if (
+      loading ||
+      !scroll ||
+      !stage ||
+      scroll.scrollHeight <= scroll.clientHeight
+    )
+      return;
+    const max = scroll.scrollHeight - scroll.clientHeight;
+    const target =
+      stage.offsetTop + stage.offsetHeight + 10 - scroll.clientHeight;
+    scroll.scrollTop = Math.min(max, Math.max(0, target));
+  }, [data, loading]);
+
   return (
     <section
       aria-labelledby={heading}
       aria-busy={loading}
-      className="record-detail-section grid min-w-0 grid-rows-[auto_1fr] rounded-xl border"
+      className={
+        "record-detail-section grid min-w-0 max-h-[32.25rem] grid-rows-[auto_minmax(0,1fr)] rounded-xl border lg:max-h-none " +
+        className
+      }
     >
       <h3
         id={heading}
@@ -156,16 +179,22 @@ export default function OrderProductionHistory({
           هنوز مرحله‌ای از تولید برای این سفارش ثبت نشده است.
         </p>
       ) : (
-        <div className="flex min-w-0 flex-col px-3 py-2.5">
+        <div
+          ref={viewport}
+          aria-label="مراحل تولید سفارش"
+          tabIndex={0}
+          className="relative flex max-h-[29.625rem] min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain px-3 py-2.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--button-accent)"
+        >
           {!data.some((stage) => stage.current) && (
             <p className="record-detail-label mb-3 text-xs leading-5">
               مرحلهٔ فعلی مشخص نیست.
             </p>
           )}
-          <ol className="grid flex-1 gap-1.5 border-s border-(--ui-border) ps-2.5">
+          <ol className="grid min-h-max flex-1 gap-1.5 border-s border-(--ui-border) ps-2.5">
             {data.map((stage) => (
               <li
                 key={stage.phase}
+                ref={stage.current ? currentStage : undefined}
                 aria-current={stage.current ? "step" : undefined}
                 className={`relative grid min-w-0 content-center gap-1 rounded-lg border px-2 py-1.5 ${stage.current ? "border-(--button-accent)/40 bg-(--button-tint)" : "border-(--ui-border) bg-(--ui-muted-panel)"}`}
               >

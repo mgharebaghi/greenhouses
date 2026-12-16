@@ -12,18 +12,21 @@ import DetailModal, {
 } from "@/shared/components/DetailModal";
 import QRCodeCanvas from "@/shared/components/QRCodeCanvas";
 import { ExperimentOutlined, ShoppingOutlined } from "@ant-design/icons";
+import { OrderDocumentList } from "./OrderDocuments";
 import OrderProductionHistory from "./OrderProductionHistory";
 
 interface OrdersDetailModalProps {
   open: boolean;
   onClose: () => void;
   data: OrderDetails | null;
+  revision: number;
 }
 
 export default function OrdersDetailModal({
   open,
   onClose,
   data,
+  revision,
 }: OrdersDetailModalProps) {
   if (!data) return null;
 
@@ -60,16 +63,20 @@ export default function OrdersDetailModal({
       icon={<ShoppingOutlined />}
       width={1080}
     >
-      <div className="grid min-w-0 gap-3 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-        <div className="lg:col-start-1 lg:row-start-1">
+      <div className="grid min-w-0 gap-2.5 lg:grid-cols-2">
+        <div className="min-w-0 [&>section]:h-full">
           <DetailIdentity label="کد سفارش" code={data.OrderCode} id={data.ID}>
             <QRCodeCanvas value={publicOrderUrl(data.ID)} size={76} />
           </DetailIdentity>
         </div>
-        <div className="grid min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {open && <OrderProductionHistory key={data.ID} orderId={data.ID} />}
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:col-start-1 lg:row-start-2 lg:grid-rows-[auto_1fr]">
+        {open && (
+          <OrderDocumentList
+            key={data.ID}
+            orderId={data.ID}
+            revision={revision}
+          />
+        )}
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 md:grid-cols-2 lg:min-h-[32.25rem] lg:auto-rows-fr">
           {/* اطلاعات سفارش */}
           <div className="grid md:col-span-2">
             <InfoCard
@@ -132,6 +139,15 @@ export default function OrdersDetailModal({
               { label: "تولید کننده", value: scion.producer },
             ]}
           />
+        </div>
+        <div className="min-w-0 lg:relative">
+          {open && (
+            <OrderProductionHistory
+              key={data.ID}
+              orderId={data.ID}
+              className="lg:absolute lg:inset-0"
+            />
+          )}
         </div>
       </div>
     </DetailModal>
