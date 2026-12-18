@@ -22,6 +22,7 @@ const descriptions: Record<string, string> = {
   "/dashboard/plantvarities": "مدیریت واریته‌های مرتبط با هر گیاه",
   "/dashboard/growthstages": "مدیریت مراحل رشد انواع گیاهان",
   "/dashboard/tray-types": "اطلاعات پایه انواع سینی کاشت",
+  "/dashboard/rfid": "ثبت و مدیریت شناسه‌های RFID",
   "/dashboard/grafting": "مدیریت عملیات و پیوندزنان",
   "/dashboard/seed-package": "مدیریت بسته‌ها و شماره‌های سریال",
   "/dashboard/seed-warehousing": "ورود و خروج بسته‌های بذر",

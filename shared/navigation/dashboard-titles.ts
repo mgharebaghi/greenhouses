@@ -7,6 +7,7 @@ export const dashboardTitles = {
   "/dashboard/plantvarities": "واریته - رقم",
   "/dashboard/growthstages": "مراحل رشد",
   "/dashboard/tray-types": "انواع سینی",
+  "/dashboard/rfid": "تگ‌های RFID",
   "/dashboard/warehouses": "انبارها",
   "/dashboard/nursery-rooms": "اتاق‌های ریکاوری",
   "/dashboard/seed-package": "بسته‌های بذر",

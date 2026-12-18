@@ -9,6 +9,7 @@ import {
 } from "@/shared/navigation/dashboard-titles";
 import {
   AppstoreOutlined,
+  TagsOutlined,
   BorderOuterOutlined,
   CalendarOutlined,
   CheckOutlined,
@@ -77,6 +78,7 @@ export default function DashboardMenu({
         menuLink("/dashboard/plantvarities", <AppstoreOutlined />),
         menuLink("/dashboard/growthstages", <RiseOutlined />),
         menuLink("/dashboard/tray-types", <AppstoreOutlined />),
+        menuLink("/dashboard/rfid", <TagsOutlined />),
         menuLink("/dashboard/warehouses", <ContainerOutlined />),
         menuLink("/dashboard/nursery-rooms", <BorderOuterOutlined />),
       ],
