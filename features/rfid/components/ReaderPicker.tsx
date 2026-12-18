@@ -10,11 +10,17 @@ import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { FieldFeedback } from "@/shared/components/FormControls";
 import { stationDirectoryTicket } from "../actions";
 import { useGateway } from "./useGateway";
+import {
+  readerLabels,
+  readerReady,
+  type ReaderSelection,
+} from "../domain/reader";
 
 const deviceSchema = z.object({
   station: z.string().regex(/^[A-Za-z0-9_-]{1,48}$/),
   name: z.string().min(1).max(80),
   ready: z.boolean(),
+  hidReady: z.boolean().default(false),
   busy: z.boolean(),
   paired: z.boolean(),
 });
@@ -36,7 +42,7 @@ export default function ReaderPicker({
   select,
 }: {
   close: () => void;
-  select: (device: Reader) => void;
+  select: (device: ReaderSelection) => void;
 }) {
   const [devices, setDevices] = useState<Reader[]>([]);
   const [pairing, setPairing] = useState<string | null>(null);
@@ -109,42 +115,55 @@ export default function ReaderPicker({
                 status={
                   device.busy
                     ? "processing"
-                    : device.ready
+                    : device.ready || device.hidReady
                       ? "success"
                       : "default"
                 }
                 text={
                   device.busy
                     ? "مشغول"
-                    : device.ready
+                    : device.ready || device.hidReady
                       ? "آماده"
                       : "خوانشگر پیدا نشد"
                 }
               />
-              <GreenhouseButton
-                variant={device.paired ? "primary" : "secondary"}
-                icon={
-                  device.paired ? (
-                    <AimOutlined />
-                  ) : (
-                    <SafetyCertificateOutlined />
-                  )
-                }
-                disabled={
-                  !connected ||
-                  !!pairing ||
-                  (device.paired && (!device.ready || device.busy))
-                }
-                onClick={() => {
-                  setIssue("");
-                  if (device.paired) select(device);
-                  else if (send({ type: "pair", station: device.station }))
-                    setPairing(device.station);
-                  else setIssue("اتصال به درگاه برقرار نیست.");
-                }}
-              >
-                {device.paired ? "شروع خواندن" : "درخواست تأیید روی ویندوز"}
-              </GreenhouseButton>
+              {device.paired ? (
+                <div className="flex flex-wrap gap-2">
+                  {(["sdk", "hid"] as const)
+                    .filter((mode) => readerReady(device, mode))
+                    .map((mode) => (
+                      <GreenhouseButton
+                        key={mode}
+                        variant="primary"
+                        icon={<AimOutlined />}
+                        disabled={!connected || !!pairing || device.busy}
+                        onClick={() =>
+                          select({
+                            station: device.station,
+                            name: device.name,
+                            mode,
+                          })
+                        }
+                      >
+                        {readerLabels[mode]}
+                      </GreenhouseButton>
+                    ))}
+                </div>
+              ) : (
+                <GreenhouseButton
+                  variant="secondary"
+                  icon={<SafetyCertificateOutlined />}
+                  disabled={!connected || !!pairing || device.busy}
+                  onClick={() => {
+                    setIssue("");
+                    if (send({ type: "pair", station: device.station }))
+                      setPairing(device.station);
+                    else setIssue("اتصال به درگاه برقرار نیست.");
+                  }}
+                >
+                  درخواست تأیید روی ویندوز
+                </GreenhouseButton>
+              )}
             </li>
           ))}
         </ul>

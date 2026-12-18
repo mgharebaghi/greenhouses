@@ -31,6 +31,7 @@ function createPairing({ stations, send, sign, verify }) {
         station: a.station,
         name: a.name ?? a.station,
         ready: a.ready,
+        hidReady: a.hidReady,
         busy: !!(a.owner || a.pair),
         paired: !a.enrolled || a.uid != null,
       });
@@ -164,6 +165,7 @@ function createPairing({ stations, send, sign, verify }) {
       enrolled: true,
       uid,
       ready: false,
+      hidReady: false,
       detail: "",
       clients: new Set(),
       device: s,
