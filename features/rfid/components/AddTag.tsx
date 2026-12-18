@@ -31,6 +31,7 @@ export default function AddTag({
   refresh: () => Promise<void>;
 }) {
   const inputRef = useRef<InputRef>(null);
+  const directScan = useRef<"untouched" | "entered" | "confirmed">("untouched");
   const [kind, setKind] = useState<string>(record?.kind ?? types[0]);
   const [status, setStatus] = useState<string>(record?.status ?? statuses[0]);
   const [code, setCode] = useState(record?.code ?? "");
@@ -69,7 +70,12 @@ export default function AddTag({
     setBusy(true);
     setError("");
     try {
-      const input = { code: epc, kind, status };
+      const input = {
+        code: epc,
+        kind,
+        status,
+        directScan: directScan.current === "confirmed",
+      };
       const result = record
         ? await updateTag(record.ID, input)
         : await registerTag(input);
@@ -157,12 +163,20 @@ export default function AddTag({
                 if (input.selectionStart === input.selectionEnd) input.select();
               }}
               onChange={(event) => {
+                directScan.current = "entered";
                 setCode(toLatinDigits(event.target.value).toUpperCase());
                 setError("");
               }}
               onPressEnter={(event) => {
                 // Select the completed read so the next read replaces it.
                 event.preventDefault();
+                if (
+                  directScan.current === "entered" &&
+                  valid &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  directScan.current = "confirmed";
+                }
                 event.currentTarget.select();
               }}
             />

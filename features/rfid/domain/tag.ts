@@ -12,6 +12,7 @@ export const tagInput = z
     kind: z.enum(types),
     status: z.enum(statuses),
     receipt: z.string().max(1024).optional(),
+    directScan: z.boolean().optional(),
   })
   .strict();
 export type TagRow = {
