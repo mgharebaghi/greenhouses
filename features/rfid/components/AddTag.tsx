@@ -137,6 +137,20 @@ export default function AddTag({
               value={code}
               disabled={locked}
               onFocus={(event) => event.currentTarget.select()}
+              onMouseDown={(event) => {
+                const input = event.currentTarget;
+                // Preserve a full selection before the browser places the caret.
+                if (
+                  event.button === 0 &&
+                  !event.shiftKey &&
+                  input === input.ownerDocument.activeElement &&
+                  input.value.length > 0 &&
+                  input.selectionStart === 0 &&
+                  input.selectionEnd === input.value.length
+                ) {
+                  event.preventDefault();
+                }
+              }}
               onClick={(event) => {
                 const input = event.currentTarget;
                 // An ordinary click collapses the selection after focus.
