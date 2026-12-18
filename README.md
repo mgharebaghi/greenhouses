@@ -18,6 +18,7 @@ Admin credentials for seeding: configure locally in `prisma/seed.ts` (not docume
 ## Documentation
 
 - [Architecture refactor and verification (فارسی)](./docs/REFACTOR.fa.md)
+- [راهنمای ثبت تگ RFID و وضعیت اتصال WebSocket](./docs/RFID.fa.md)
 
 | Language    | File                                                   |
 | ----------- | ------------------------------------------------------ |
