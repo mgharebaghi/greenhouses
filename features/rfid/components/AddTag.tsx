@@ -137,6 +137,11 @@ export default function AddTag({
               value={code}
               disabled={locked}
               onFocus={(event) => event.currentTarget.select()}
+              onClick={(event) => {
+                const input = event.currentTarget;
+                // An ordinary click collapses the selection after focus.
+                if (input.selectionStart === input.selectionEnd) input.select();
+              }}
               onChange={(event) => {
                 setCode(toLatinDigits(event.target.value).toUpperCase());
                 setError("");
