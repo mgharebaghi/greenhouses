@@ -169,13 +169,17 @@ async function saveTag(input: unknown, tagId?: number) {
         status: "error" as const,
         message: "کد تگ باید هگز، با طول زوج و حداکثر ۱۰۰ کاراکتر باشد.",
       };
-    const { code, kind, status, receipt } = parsed.data;
-    const last = receipt ? scanTime(receipt, id, code) : null;
-    if (receipt && (!last || kind !== types[0]))
+    const { code, kind, status, receipt, directScan } = parsed.data;
+    const gatewayScan =
+      receipt === undefined ? null : scanTime(receipt, id, code);
+    if (receipt !== undefined && (!gatewayScan || kind !== types[0]))
       return {
         status: "error" as const,
         message: "تأیید خواندن معتبر نیست. تگ را دوباره بخوانید.",
       };
+    const now = new Date();
+    const last =
+      gatewayScan ?? (tagId === undefined || directScan ? now : null);
     const success = await serializableTransaction(async (tx) => {
       if (
         await tx.tbl_RFIDs.findFirst({
@@ -191,7 +195,7 @@ async function saveTag(input: unknown, tagId?: number) {
       const saved =
         tagId === undefined
           ? await tx.tbl_RFIDs.create({
-              data: { ...data, DateAdded: new Date(), LastScannedAt: last },
+              data: { ...data, DateAdded: now, LastScannedAt: last },
               select: { ID: true },
             })
           : await updateExistingTag(tx, tagId, data, last);

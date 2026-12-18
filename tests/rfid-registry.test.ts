@@ -2,7 +2,7 @@ import { createServerLoader } from "./helpers/server-loader";
 import test from "node:test";
 import assert from "node:assert/strict";
 const input = { kind: "EPC Gen2 (ISO 18000-6C)", code: "00ab", status: "فعال" };
-test("registry refuses anonymous and duplicate writes, preserves manual dates", async () => {
+test("registry stamps new tags and refuses anonymous and duplicate writes", async () => {
   let writes = 0,
     exists = false;
   const tx = {
@@ -11,8 +11,8 @@ test("registry refuses anonymous and duplicate writes, preserves manual dates", 
       findFirst: async () => (exists ? { ID: 1 } : null),
       create: async ({ data }: { data: Record<string, unknown> }) => {
         assert.equal(data.RFIDTagCode, "00AB");
-        assert.equal(data.LastScannedAt, null);
         assert.ok(data.DateAdded instanceof Date);
+        assert.equal(data.LastScannedAt, data.DateAdded);
         writes++;
         return { ID: 1 };
       },
@@ -142,4 +142,59 @@ test("RFID does not report success if verification after insert detects two rows
   ) as typeof import("../features/rfid/server/registry");
   assert.equal((await api.registerTag(input)).status, "error");
   assert.ok(rolledBack);
+});
+
+test("direct RFID reads stamp server time without changing ordinary edits", async () => {
+  const updates: Record<string, unknown>[] = [];
+  const tx = {
+    tbl_RFIDs: {
+      findFirst: async () => null,
+      findUniqueOrThrow: async () => ({
+        RFIDTagCode: "00AB",
+        RFIDType: input.kind,
+      }),
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        updates.push(data);
+        return { ID: 1 };
+      },
+      findMany: async () => [{ ID: 1 }],
+    },
+  };
+  const api = createServerLoader({
+    $transaction: async (f: (t: typeof tx) => Promise<boolean>) => f(tx),
+  }).load(
+    "@/features/rfid/server/registry",
+  ) as typeof import("../features/rfid/server/registry");
+
+  assert.equal((await api.updateTag(1, input)).status, "ok");
+  assert.equal(Object.hasOwn(updates[0], "LastScannedAt"), false);
+
+  const before = Date.now();
+  assert.equal(
+    (await api.updateTag(1, { ...input, directScan: true })).status,
+    "ok",
+  );
+  const saved = updates[1].LastScannedAt;
+  assert.ok(saved instanceof Date);
+  assert.ok(saved.getTime() >= before && saved.getTime() <= Date.now());
+
+  assert.equal(
+    (await api.updateTag(1, { ...input, code: "00CD" })).status,
+    "ok",
+  );
+  assert.equal(updates[2].LastScannedAt, null);
+  assert.equal(
+    (await api.updateTag(1, { ...input, directScan: "true" })).status,
+    "error",
+  );
+  assert.equal(
+    (await api.updateTag(1, { ...input, directScan: true, receipt: "invalid" }))
+      .status,
+    "error",
+  );
+  assert.equal(
+    (await api.updateTag(1, { ...input, LastScannedAt: new Date(0) })).status,
+    "error",
+  );
+  assert.equal(updates.length, 3);
 });
