@@ -3,14 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { scanTicket } from "../actions";
+import { readerReady, type ReaderSelection } from "../domain/reader";
 import { useGateway } from "./useGateway";
 
-const initial = { online: false, ready: false, busy: false, detail: "" };
+const initial = {
+  online: false,
+  ready: false,
+  hidReady: false,
+  busy: false,
+  detail: "",
+};
 const messageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("state"),
     online: z.boolean(),
     ready: z.boolean(),
+    hidReady: z.boolean().default(false),
     busy: z.boolean(),
     detail: z.string().optional(),
   }),
@@ -25,7 +33,7 @@ const messageSchema = z.discriminatedUnion("type", [
 ]);
 
 export function useReader(
-  request: { station: string } | null,
+  request: ReaderSelection | null,
   onRead: (epc: string, receipt: string) => void,
 ) {
   const [state, setState] = useState(initial);
@@ -57,7 +65,12 @@ export function useReader(
         setState({ ...m, detail: m.detail ?? "" });
         if (requested.current) {
           requested.current = false;
-          if (m.ready && !m.busy && send({ type: "start" })) {
+          if (
+            request &&
+            readerReady(m, request.mode) &&
+            !m.busy &&
+            send({ type: "start", mode: request.mode })
+          ) {
             active.current = "pending";
           } else {
             setScanning(false);

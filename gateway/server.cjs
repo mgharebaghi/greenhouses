@@ -10,6 +10,9 @@ function same(a, b) {
     timingSafeEqual(Buffer.from(a), Buffer.from(b))
   );
 }
+function modeReady(station, mode) {
+  return mode === "hid" ? station.hidReady : station.ready;
+}
 function createGateway({ origin, key, devices, log = () => {} }) {
   if (
     !/^https:\/\/[^/]+$/.test(origin) ||
@@ -81,6 +84,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
       type: "state",
       online: !!a.device,
       ready: a.ready,
+      hidReady: a.hidReady,
       detail: a.detail,
       busy: !!a.owner,
     };
@@ -97,6 +101,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
     clearTimeout(a.limit);
     a.owner = null;
     a.id = null;
+    a.mode = null;
     broadcast(a);
   }
   wss.on("connection", (s, req) => {
@@ -121,6 +126,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
         log("offline", a.station);
         a.device = null;
         a.ready = false;
+        a.hidReady = false;
         a.detail = "";
         if (a.enrolled) stations.delete(a.station);
         pairing.settle(a, false);
@@ -192,6 +198,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
             stations.set(station, {
               station,
               ready: false,
+              hidReady: false,
               detail: "",
               clients: new Set(),
             });
@@ -210,15 +217,23 @@ function createGateway({ origin, key, devices, log = () => {} }) {
           if (a.device !== s) throw Error();
           if (pairing.deviceMessage(a, s, m)) return;
           if (m.type === "status") {
+            if (m.hidReady !== undefined && typeof m.hidReady !== "boolean")
+              throw Error();
             if (a.ready !== (m.ready === true))
               log(m.ready === true ? "ready" : "disconnected", a.station);
             a.ready = m.ready === true;
+            a.hidReady = m.hidReady === true;
             a.detail = String(m.detail || "").slice(0, 100);
-            if (!a.ready) finish(a, "reader");
-            broadcast(a);
+            if (a.owner && !modeReady(a, a.mode)) finish(a, "reader");
+            else broadcast(a);
             return;
           }
-          if (!a.owner || m.id !== a.id) return;
+          if (
+            !a.owner ||
+            m.id !== a.id ||
+            (m.mode !== undefined && m.mode !== a.mode)
+          )
+            return;
           if (m.type === "error") {
             finish(a, "reader");
             return;
@@ -255,19 +270,22 @@ function createGateway({ origin, key, devices, log = () => {} }) {
           return;
         }
         if (m.type !== "start") throw Error();
-        if (!a.ready || a.owner)
+        const mode = m.mode === undefined ? "sdk" : m.mode;
+        if (mode !== "sdk" && mode !== "hid") throw Error();
+        if (!modeReady(a, mode) || a.owner)
           return send(s, { type: "error", error: a.owner ? "busy" : "reader" });
         s.uid = uid;
         a.owner = s;
         a.id = randomUUID();
+        a.mode = mode;
         a.limit = setTimeout(() => finish(a, "timeout"), 60000);
         a.timer = setInterval(() => {
           if (a.owner?.readyState === 1 && a.owner.alive)
-            send(a.device, { type: "renew", id: a.id });
+            send(a.device, { type: "renew", id: a.id, mode: a.mode });
           else if (a.owner?.readyState !== 1) finish(a);
         }, 5000);
-        send(s, { type: "started", id: a.id });
-        send(a.device, { type: "start", id: a.id });
+        send(s, { type: "started", id: a.id, mode });
+        send(a.device, { type: "start", id: a.id, mode });
         broadcast(a);
       } catch {
         s.terminate();

@@ -18,6 +18,11 @@ import { tagExists, registerTag, updateTag } from "../actions";
 import { statuses, types, type TagRow } from "../domain/tag";
 import { useReader } from "./useReader";
 import ReaderPicker from "./ReaderPicker";
+import {
+  readerLabels,
+  readerReady,
+  type ReaderSelection,
+} from "../domain/reader";
 const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
 export default function AddTag({
@@ -30,10 +35,7 @@ export default function AddTag({
   refresh: () => Promise<void>;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [reader, setReader] = useState<{
-    station: string;
-    name: string;
-  } | null>(null);
+  const [reader, setReader] = useState<ReaderSelection | null>(null);
   const [kind, setKind] = useState<string>(record?.kind ?? types[0]),
     [status, setStatus] = useState<string>(record?.status ?? statuses[0]);
   const [code, setCode] = useState(record?.code ?? ""),
@@ -69,6 +71,7 @@ export default function AddTag({
     setReceipt(proof);
     setError("");
   });
+  const selectedReady = !!reader && readerReady(state, reader.mode);
   const locked = scanning || busy || !!saved.saved;
   async function save() {
     if (locked || repeated || !code.trim()) return;
@@ -122,7 +125,7 @@ export default function AddTag({
                 status={
                   scanning
                     ? "processing"
-                    : state.ready
+                    : selectedReady
                       ? "success"
                       : state.online
                         ? "warning"
@@ -133,18 +136,18 @@ export default function AddTag({
                     ? "در حال خواندن…"
                     : state.busy
                       ? "ایستگاه مشغول است"
-                      : state.ready
+                      : selectedReady
                         ? "دستگاه آماده است"
                         : "دستگاهی آمادهٔ خواندن نیست"
                 }
               />
               {reader && (
                 <bdi className="max-w-full break-words text-sm font-medium">
-                  {reader.name}
+                  {reader.name} · {readerLabels[reader.mode]}
                 </bdi>
               )}
             </div>
-            {state.detail && (
+            {state.detail && reader?.mode === "sdk" && (
               <div dir="ltr" className="text-xs text-slate-500">
                 {state.detail}
               </div>
@@ -164,6 +167,14 @@ export default function AddTag({
             >
               {scanning ? "توقف خواندن" : code ? "خواندن مجدد" : "خواندن تگ"}
             </GreenhouseButton>
+            {scanning && reader?.mode === "hid" && (
+              <p
+                role="status"
+                className="text-sm text-slate-600 dark:text-slate-300"
+              >
+                تگ را روی خوانشگر USB معرفی‌شده در همان ویندوز بگیرید.
+              </p>
+            )}
             <FieldFeedback message={issue} />
           </div>
         </FormGrid>
@@ -232,7 +243,7 @@ export default function AddTag({
         <ReaderPicker
           close={() => setPickerOpen(false)}
           select={(device) => {
-            setReader({ station: device.station, name: device.name });
+            setReader(device);
             setPickerOpen(false);
           }}
         />

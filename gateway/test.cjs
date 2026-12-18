@@ -75,8 +75,12 @@ test(
       ticket = await auth();
     a.put(ticket);
     b.put(await auth());
-    assert.ok((await a.take("state")).ready);
+    const legacyState = await a.take("state");
+    assert.equal(legacyState.ready, true);
+    assert.equal(legacyState.hidReady, false);
     await b.take("state");
+    a.put({ type: "start", mode: "hid" });
+    assert.equal((await a.take("error")).error, "reader");
     const invalid = await client();
     invalid.put({ type: "browser", ticket: "invalid" });
     await once(invalid, "close");
@@ -85,7 +89,8 @@ test(
     await once(replay, "close");
     a.put({ ...(await auth()), type: "refresh" });
     a.put({ type: "start" });
-    const { id } = await d.take("start");
+    const { id, mode } = await d.take("start");
+    assert.equal(mode, "sdk");
     b.put({ type: "start" });
     assert.equal((await b.take("error")).error, "busy");
     d.put({ type: "tag", id: "stale", epc: "BB" });
@@ -218,6 +223,7 @@ test(
       station,
       name: "GREENHOUSE-01",
       ready: true,
+      hidReady: false,
       busy: false,
       paired: false,
     });
@@ -266,6 +272,48 @@ test(
     const second = await d.take("start");
     owner.put({ type: "stop" });
     await d.take("stop", (m) => m.id === second.id);
+
+    d.put({ type: "status", ready: false, hidReady: true });
+    await owner.take("state", (m) => m.hidReady && !m.ready);
+    const hidDirectory = await a.take(
+      "directory-state",
+      (m) => m.devices[0]?.hidReady,
+    );
+    assert.equal(hidDirectory.devices[0].ready, false);
+    owner.put({ type: "start" });
+    assert.equal((await owner.take("error")).error, "reader");
+    owner.put({ type: "start", mode: "hid" });
+    const hid = await d.take("start");
+    assert.equal(hid.mode, "hid");
+    assert.equal(
+      (await owner.take("started", (m) => m.id === hid.id)).mode,
+      "hid",
+    );
+    d.put({ type: "status", ready: true, hidReady: true });
+    d.put({ type: "status", ready: false, hidReady: true });
+    await owner.take("state", (m) => m.hidReady && !m.ready && m.busy);
+    d.put({ type: "tag", id: hid.id, mode: "sdk", epc: "00FF" });
+    d.put({ type: "tag", id: hid.id, mode: "hid", epc: "00A1" });
+    assert.equal((await owner.take("tag", (m) => m.id === hid.id)).epc, "00A1");
+    await d.take("stop", (m) => m.id === hid.id);
+
+    owner.put({ type: "start", mode: "hid" });
+    const lostHid = await d.take("start");
+    d.put({ type: "status", ready: true, hidReady: false });
+    assert.equal((await owner.take("error")).error, "reader");
+    await d.take("stop", (m) => m.id === lostHid.id);
+    owner.put({ type: "start", mode: "sdk" });
+    const sdk = await d.take("start");
+    d.put({ type: "status", ready: true, hidReady: true });
+    d.put({ type: "status", ready: true, hidReady: false });
+    await owner.take("state", (m) => m.ready && !m.hidReady && m.busy);
+    owner.put({ type: "stop" });
+    await d.take("stop", (m) => m.id === sdk.id);
+    const invalidMode = await scan(1);
+    await invalidMode.take("state");
+    const invalidClosed = once(invalidMode, "close");
+    invalidMode.put({ type: "start", mode: "unknown" });
+    await invalidClosed;
 
     d.close();
     await a.take("directory-state", (m) => m.devices.length === 0);
