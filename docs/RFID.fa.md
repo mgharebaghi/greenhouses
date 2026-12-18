@@ -10,9 +10,9 @@
 
 ```sql
 SELECT DB_NAME() AS CurrentDatabase;
-EXEC sys.sp_help N'dbo.Tbl_RFIDs';
+EXEC sys.sp_help N'dbo.Tbl_RFID_Tags';
 SELECT UPPER(LTRIM(RTRIM(RFIDTagCode))) AS Code, COUNT_BIG(*) AS Copies
-FROM dbo.Tbl_RFIDs WHERE RFIDTagCode IS NOT NULL
+FROM dbo.Tbl_RFID_Tags WHERE RFIDTagCode IS NOT NULL
 GROUP BY UPPER(LTRIM(RTRIM(RFIDTagCode))) HAVING COUNT_BIG(*) > 1;
 ```
 
@@ -26,7 +26,7 @@ GROUP BY UPPER(LTRIM(RTRIM(RFIDTagCode))) HAVING COUNT_BIG(*) > 1;
 
 ```sql
 SELECT ID, RFIDTagCode, RFIDType, Status, DateAdded, LastScannedAt
-FROM dbo.Tbl_RFIDs WHERE RFIDTagCode = N'REPLACE_WITH_ACTUAL_EPC';
+FROM dbo.Tbl_RFID_Tags WHERE RFIDTagCode = N'REPLACE_WITH_ACTUAL_EPC';
 ```
 
 برای اسکن هم مراحل زیر را انجام دهید. اگر قبل از ادغام تنظیمات سایت را ثبت کنید، می‌توانید با همان استقرار اول اسکن را فعال کنید. در غیر این صورت بعد از تنظیمات سایت یک Redeploy نیاز است.

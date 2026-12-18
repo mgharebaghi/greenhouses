@@ -344,6 +344,8 @@ model Tbl_RFIDs {
   Status        String?   @db.NVarChar(30)
   DateAdded     DateTime? @db.DateTime
   LastScannedAt DateTime? @db.DateTime
+
+  @@map("Tbl_RFID_Tags")
 }
 
 model Tbl_TrayTypes {
