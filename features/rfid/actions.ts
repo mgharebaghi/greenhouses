@@ -4,4 +4,6 @@ export {
   tagExists,
   scanTicket,
   registerTag,
+  updateTag,
+  deleteTag,
 } from "./server/registry";

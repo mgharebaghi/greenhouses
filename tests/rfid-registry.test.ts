@@ -58,7 +58,7 @@ test("RFID page and export are bounded and require a session", async () => {
       OR: [
         { RFIDTagCode: { contains: "00AB" } },
         { RFIDType: { contains: "00ab" } },
-        { Status: { equals: "00ab" } },
+        { Status: { contains: "00ab" } },
       ],
     },
     skip: 50,
@@ -83,7 +83,41 @@ test("RFID page and export are bounded and require a session", async () => {
   await assert.rejects(guest.exportTags());
   await assert.rejects(guest.tagExists("00AB"));
   assert.equal(calls.length, 2);
+  await api.registry(3, "۰۰ab", 10, "last", "asc");
+  const sorted = calls[2] as {
+    orderBy: unknown;
+    skip: number;
+    take: number;
+    where: { OR: { RFIDTagCode: { contains: string } }[] };
+  };
+  assert.equal(sorted.skip, 20);
+  assert.equal(sorted.take, 10);
+  assert.equal(sorted.where.OR[0].RFIDTagCode.contains, "00AB");
+  assert.deepEqual(sorted.orderBy, [{ LastScannedAt: "asc" }, { ID: "desc" }]);
+  await assert.rejects(api.registry(1, "", 1000));
+  await assert.rejects(api.registry(1, "", 20, "__proto__", "desc"));
+  assert.equal(calls.length, 3);
 });
+test("RFID falls back one page when deleting the last row on a page", async () => {
+  const offsets: number[] = [];
+  const db = {
+    tbl_RFIDs: {
+      count: async () => 20,
+      findMany: async ({ skip }: { skip: number }) => {
+        offsets.push(skip);
+        return [];
+      },
+    },
+  };
+  const api = createServerLoader(db).load(
+    "@/features/rfid/server/registry",
+  ) as typeof import("../features/rfid/server/registry");
+  const result = await api.registry(3, "فعال", 10, "code", "asc");
+  assert.equal(result.page, 2);
+  assert.equal(result.total, 20);
+  assert.deepEqual(offsets, [20, 10]);
+});
+
 test("RFID does not report success if verification after insert detects two rows", async () => {
   const table = {
     findFirst: async () => null,

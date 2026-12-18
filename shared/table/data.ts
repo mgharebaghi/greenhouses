@@ -3,11 +3,19 @@ import { toLatinDigits } from "@/shared/utils/digits";
 
 export type SortOrder = "asc" | "desc" | null;
 
+export type TableQuery = {
+  page: number;
+  pageSize: number;
+  search: string;
+  sortField: string | null;
+  sortOrder: SortOrder;
+};
+
 export function fieldValue(record: object, field: string): unknown {
   return (record as Record<string, unknown>)[field];
 }
 
-function normalizeSearch(text: string) {
+export function normalizeSearch(text: string) {
   return toLatinDigits(text.normalize("NFKC"))
     .toLowerCase()
     .replace(/٫/g, ".")

@@ -1,28 +1,39 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Badge, Button, Input, Select } from "antd";
+import { Badge } from "antd";
+import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { ScanOutlined, StopOutlined } from "@ant-design/icons";
 import FormModal from "@/shared/components/FormModal";
-import { FormActions } from "@/shared/components/FormControls";
+import {
+  Form,
+  FormActions,
+  FormGrid,
+  FormItem,
+  Input,
+  Select,
+  FieldFeedback,
+} from "@/shared/components/FormControls";
 import useSavedForm from "@/shared/forms/useSavedForm";
-import { tagExists, registerTag } from "../actions";
-import { statuses, types } from "../domain/tag";
+import { tagExists, registerTag, updateTag } from "../actions";
+import { statuses, types, type TagRow } from "../domain/tag";
 import { useReader } from "./useReader";
 const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
 export default function AddTag({
   stations,
+  record,
   close,
   refresh,
 }: {
   stations: string[];
+  record?: TagRow;
   close: () => void;
   refresh: () => Promise<void>;
 }) {
   const [station, choose] = useState(stations[0] || "");
-  const [kind, setKind] = useState<string>(types[0]),
-    [status, setStatus] = useState<string>(statuses[0]);
-  const [code, setCode] = useState(""),
+  const [kind, setKind] = useState<string>(record?.kind ?? types[0]),
+    [status, setStatus] = useState<string>(record?.status ?? statuses[0]);
+  const [code, setCode] = useState(record?.code ?? ""),
     [receipt, setReceipt] = useState<string>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -33,7 +44,7 @@ export default function AddTag({
     if (!/^(?:[A-F0-9]{2}){1,50}$/.test(epc)) return;
     const timer = setTimeout(
       () => {
-        void tagExists(epc)
+        void tagExists(epc, record?.ID)
           .then((found) => {
             if (current) setDuplicate(found ? epc : "");
           })
@@ -47,7 +58,7 @@ export default function AddTag({
       current = false;
       clearTimeout(timer);
     };
-  }, [code, receipt]);
+  }, [code, receipt, record?.ID]);
   const repeated = !!duplicate && duplicate === code.trim().toUpperCase();
   const saved = useSavedForm();
   const { state, issue, scanning, toggle } = useReader(
@@ -64,7 +75,10 @@ export default function AddTag({
     setBusy(true);
     setError("");
     try {
-      const result = await registerTag({ code, kind, status, receipt });
+      const input = { code, kind, status, receipt };
+      const result = record
+        ? await updateTag(record.ID, input)
+        : await registerTag(input);
       if (result.status === "error") setError(result.message);
       else await saved.complete(result.message, refresh, close);
     } catch {
@@ -76,110 +90,127 @@ export default function AddTag({
   return (
     <FormModal
       open
-      width={580}
-      heading="افزودن تگ RFID"
+      description="کد تگ را دستی وارد کنید یا با دستگاه بخوانید."
+      heading={record ? "ویرایش تگ RFID" : "افزودن تگ RFID"}
       savedForm={saved}
       onClose={close}
       busy={busy}
     >
-      <form
-        className="p-5 space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:bg-slate-900 dark:border-slate-700 space-y-3">
-          <div
-            className="flex flex-wrap items-center justify-between gap-2"
-            role="status"
-          >
-            <Badge
-              status={
-                scanning
-                  ? "processing"
-                  : state.ready
-                    ? "success"
-                    : state.online
-                      ? "warning"
-                      : "default"
-              }
-              text={
-                !station
-                  ? "ایستگاه مجاز تعریف نشده"
-                  : scanning
-                    ? "در حال خواندن…"
-                    : state.busy
-                      ? "ایستگاه مشغول است"
-                      : state.ready
-                        ? "دستگاه آماده است"
-                        : state.online
-                          ? "سرویس متصل است، دستگاه پیدا نشد"
-                          : "سرویس آفلاین است"
-              }
-            />
-            {stations.length > 0 && (
-              <Select
-                aria-label="ایستگاه"
-                disabled={locked}
-                value={station}
-                options={options(stations)}
-                onChange={choose}
-              />
-            )}
-          </div>
-          {state.detail && (
-            <div dir="ltr" className="text-xs text-slate-500">
-              {state.detail}
-            </div>
-          )}
-          <Button
-            block
-            type={scanning ? "default" : "primary"}
-            danger={scanning}
-            disabled={
-              !scanning &&
-              (!state.ready ||
-                state.busy ||
-                busy ||
-                !!saved.saved ||
-                kind !== types[0])
+      <Form
+        layout="vertical"
+        requiredMark={false}
+        onFinish={save}
+        actions={
+          <FormActions
+            editing={!!record}
+            loading={busy}
+            onCancel={close}
+            submitDisabled={repeated || scanning || !code.trim()}
+            message={
+              error && !repeated ? { status: "error", message: error } : null
             }
-            icon={scanning ? <StopOutlined /> : <ScanOutlined />}
-            onClick={() => {
-              setError("");
-              toggle();
-            }}
-          >
-            {scanning ? "توقف خواندن" : code ? "خواندن مجدد" : "خواندن تگ"}
-          </Button>
-          {issue && (
-            <div role="alert" className="text-amber-700 dark:text-amber-300">
-              {issue}
-            </div>
-          )}
-        </section>
-        <label className="block">
-          کد تگ
-          <Input
-            dir="ltr"
-            className="mt-2 font-mono"
-            maxLength={100}
-            autoComplete="off"
-            value={code}
-            disabled={locked}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase());
-              setReceipt(undefined);
-              setError("");
-            }}
           />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <label>
-            نوع تگ
+        }
+      >
+        <FormGrid title="دستگاه خوانشگر">
+          <div className="record-form-wide space-y-3">
+            <div
+              className="flex flex-wrap items-center justify-between gap-2"
+              role="status"
+            >
+              <Badge
+                status={
+                  scanning
+                    ? "processing"
+                    : state.ready
+                      ? "success"
+                      : state.online
+                        ? "warning"
+                        : "default"
+                }
+                text={
+                  !station
+                    ? "ایستگاه مجاز تعریف نشده"
+                    : scanning
+                      ? "در حال خواندن…"
+                      : state.busy
+                        ? "ایستگاه مشغول است"
+                        : state.ready
+                          ? "دستگاه آماده است"
+                          : state.online
+                            ? "سرویس متصل است، دستگاه پیدا نشد"
+                            : "سرویس آفلاین است"
+                }
+              />
+              {stations.length > 0 && (
+                <Select
+                  aria-label="ایستگاه"
+                  disabled={locked}
+                  value={station}
+                  options={options(stations)}
+                  onChange={choose}
+                />
+              )}
+            </div>
+            {state.detail && (
+              <div dir="ltr" className="text-xs text-slate-500">
+                {state.detail}
+              </div>
+            )}
+            <GreenhouseButton
+              fullWidth
+              variant={scanning ? "danger" : "primary"}
+              disabled={
+                !scanning &&
+                (!state.ready ||
+                  state.busy ||
+                  busy ||
+                  !!saved.saved ||
+                  kind !== types[0])
+              }
+              icon={scanning ? <StopOutlined /> : <ScanOutlined />}
+              onClick={() => {
+                setError("");
+                toggle();
+              }}
+            >
+              {scanning ? "توقف خواندن" : code ? "خواندن مجدد" : "خواندن تگ"}
+            </GreenhouseButton>
+            <FieldFeedback message={issue} />
+          </div>
+        </FormGrid>
+        <FormGrid title="مشخصات تگ">
+          <FormItem
+            className="record-form-wide"
+            label="کد تگ"
+            htmlFor="rfid-code"
+            validateStatus={repeated ? "error" : undefined}
+            help={
+              repeated ? (
+                <FieldFeedback message="این تگ قبلاً ثبت شده است. تگ دیگری بخوانید." />
+              ) : undefined
+            }
+          >
+            <Input
+              dir="ltr"
+              id="rfid-code"
+              className="font-mono"
+              placeholder="EPC"
+              maxLength={100}
+              autoComplete="off"
+              value={code}
+              disabled={locked}
+              onChange={(e) => {
+                setCode(e.target.value.toUpperCase());
+                setReceipt(undefined);
+                setError("");
+              }}
+            />
+          </FormItem>
+          <FormItem label="نوع تگ" htmlFor="rfid-kind">
             <Select
-              className="w-full mt-2"
+              id="rfid-kind"
+              className="w-full"
               disabled={locked}
               options={options(types)}
               value={kind}
@@ -191,33 +222,24 @@ export default function AddTag({
                 }
               }}
             />
-          </label>
-          <label>
-            وضعیت
+          </FormItem>
+          <FormItem label="وضعیت" htmlFor="rfid-status">
             <Select
-              className="w-full mt-2"
+              id="rfid-status"
+              className="w-full"
               disabled={locked}
               options={options(statuses)}
               value={status}
               onChange={setStatus}
             />
-          </label>
-        </div>
-        {kind !== types[0] && <p>برای این نوع، کد را دستی وارد کنید.</p>}
-        {repeated && (
-          <p role="alert">این تگ قبلاً ثبت شده است. تگ دیگری بخوانید.</p>
-        )}
-        {error && !repeated && (
-          <p role="alert" className="text-red-600">
-            {error}
-          </p>
-        )}
-        <FormActions
-          loading={busy}
-          onCancel={close}
-          submitDisabled={repeated || scanning || !code.trim()}
-        />
-      </form>
+          </FormItem>
+          {kind !== types[0] && (
+            <p className="record-form-wide">
+              برای این نوع، کد را دستی وارد کنید.
+            </p>
+          )}
+        </FormGrid>
+      </Form>
     </FormModal>
   );
 }

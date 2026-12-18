@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type TableQuery,
   displayCell,
   fieldValue,
   filterAndSort,
@@ -78,7 +79,12 @@ interface TableProps<T extends object> {
   columns: Column<T>[];
   dataSource: T[];
   rowKey: string | ((record: T) => string);
-  hideToolbar?: boolean;
+  remote?: {
+    total: number;
+    onChange: (query: TableQuery) => void;
+    searchLabel?: string;
+    maxLength?: number;
+  };
   loading?: boolean;
   pagination?: PaginationConfig | false;
   scroll?: { x?: number; y?: number };
@@ -145,7 +151,7 @@ export default function Table<T extends object>({
   columns,
   dataSource,
   rowKey,
-  hideToolbar = false,
+  remote,
   loading = false,
   pagination = {},
   scroll,
@@ -194,9 +200,10 @@ export default function Table<T extends object>({
   );
   const showCards = availableWidth < minimumTableWidth + 26;
 
+  const serverSide = !!remote;
   const hasSearch = Boolean(searchText.trim());
   const searchIndex = useMemo(() => {
-    if (!hasSearch) return undefined;
+    if (serverSide || !hasSearch) return undefined;
     const renderedColumns = columns.filter(
       (column) =>
         column.render &&
@@ -208,41 +215,53 @@ export default function Table<T extends object>({
         getRenderedText(renderCell(column, row, index)),
       ),
     );
-  }, [columns, dataSource, hasSearch]);
+  }, [columns, dataSource, hasSearch, serverSide]);
   const processedData = useMemo(
     () =>
-      filterAndSort(dataSource, searchText, sortField, sortOrder, searchIndex),
-    [dataSource, searchText, sortField, sortOrder, searchIndex],
+      serverSide
+        ? dataSource
+        : filterAndSort(
+            dataSource,
+            searchText,
+            sortField,
+            sortOrder,
+            searchIndex,
+          ),
+    [serverSide, dataSource, searchText, sortField, sortOrder, searchIndex],
   );
-  const effectivePage = visiblePage(
-    currentPage,
-    processedData.length,
-    pageSize,
-  );
+  const total = remote?.total ?? processedData.length;
+  const activePage =
+    remote && pagination ? (pagination.current ?? currentPage) : currentPage;
+  const effectivePage = visiblePage(activePage, total, pageSize);
   const paginatedData =
-    pagination === false
+    serverSide || pagination === false
       ? processedData
       : processedData.slice(
           (effectivePage - 1) * pageSize,
           effectivePage * pageSize,
         );
 
-  const changeSearch = (text: string) => {
-    setSearchText(text);
-    setCurrentPage(1);
+  const changeQuery = (patch: Partial<TableQuery>) => {
+    const next = {
+      page: 1,
+      pageSize,
+      search: searchText,
+      sortField,
+      sortOrder,
+      ...patch,
+    };
+    setSearchText(next.search);
+    setSortField(next.sortField);
+    setSortOrder(next.sortOrder);
+    setCurrentPage(next.page);
+    setPageSize(next.pageSize);
+    remote?.onChange(next);
   };
-
+  const changeSearch = (search: string) => changeQuery({ search });
   const handleSort = (field: string) => {
-    if (sortField !== field) {
-      setSortField(field);
-      setSortOrder("asc");
-    } else if (sortOrder === "asc") {
-      setSortOrder("desc");
-    } else {
-      setSortField(null);
-      setSortOrder(null);
-    }
-    setCurrentPage(1);
+    const order =
+      sortField !== field ? "asc" : sortOrder === "asc" ? "desc" : null;
+    changeQuery({ sortField: order ? field : null, sortOrder: order });
   };
 
   const getRowKey = (record: T, index: number) =>
@@ -256,84 +275,85 @@ export default function Table<T extends object>({
       className={clsx("min-w-0 w-full pb-5 sm:pb-8", className)}
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        {!hideToolbar && (
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2.5 sm:px-4 dark:border-slate-700/70 dark:bg-slate-800/65">
-            <div className="relative min-w-0 flex-[1_1_14rem] sm:max-w-sm">
-              <SearchOutlined className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input
-                ref={searchInput}
-                type="text"
-                aria-label="جست‌وجو در همهٔ فیلدها"
-                placeholder="جست‌وجو در همهٔ فیلدها…"
-                value={searchText}
-                onChange={(event) => changeSearch(event.target.value)}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2.5 sm:px-4 dark:border-slate-700/70 dark:bg-slate-800/65">
+          <div className="relative min-w-0 flex-[1_1_14rem] sm:max-w-sm">
+            <SearchOutlined className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input
+              ref={searchInput}
+              type="text"
+              aria-label={remote?.searchLabel ?? "جست‌وجو در همهٔ فیلدها"}
+              maxLength={remote?.maxLength}
+              placeholder={
+                (remote?.searchLabel ?? "جست‌وجو در همهٔ فیلدها") + "…"
+              }
+              value={searchText}
+              onChange={(event) => changeSearch(event.target.value)}
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
+            />
+            {searchText && (
+              <GreenhouseButton
+                aria-label="پاک کردن جست‌وجو"
+                onClick={() => {
+                  changeSearch("");
+                  searchInput.current?.focus();
+                }}
+                className="absolute end-1 top-1/2 size-8 -translate-y-1/2"
+                variant="ghost"
+                icon={<CloseCircleFilled />}
               />
-              {searchText && (
+            )}
+          </div>
+          {showCards && sortableColumns.length > 0 && (
+            <div className="flex min-w-0 items-center gap-1">
+              <select
+                value={sortField ?? ""}
+                aria-label="مرتب‌سازی بر اساس"
+                onChange={(event) => {
+                  changeQuery({
+                    sortField: event.target.value || null,
+                    sortOrder: event.target.value ? "asc" : null,
+                  });
+                }}
+                className="h-9 min-w-0 max-w-40 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <option value="">مرتب‌سازی</option>
+                {sortableColumns.map((column) => (
+                  <option key={column.key} value={column.dataIndex}>
+                    {column.title}
+                  </option>
+                ))}
+              </select>
+              {sortField && (
                 <GreenhouseButton
-                  aria-label="پاک کردن جست‌وجو"
                   onClick={() => {
-                    changeSearch("");
-                    searchInput.current?.focus();
+                    changeQuery({
+                      sortOrder: sortOrder === "asc" ? "desc" : "asc",
+                    });
                   }}
-                  className="absolute end-1 top-1/2 size-8 -translate-y-1/2"
-                  variant="ghost"
-                  icon={<CloseCircleFilled />}
+                  aria-label={
+                    sortOrder === "asc" ? "مرتب‌سازی نزولی" : "مرتب‌سازی صعودی"
+                  }
+                  variant="soft"
+                  icon={
+                    sortOrder === "asc" ? (
+                      <SortAscendingOutlined />
+                    ) : (
+                      <SortDescendingOutlined />
+                    )
+                  }
                 />
               )}
             </div>
-            {showCards && sortableColumns.length > 0 && (
-              <div className="flex min-w-0 items-center gap-1">
-                <select
-                  value={sortField ?? ""}
-                  aria-label="مرتب‌سازی بر اساس"
-                  onChange={(event) => {
-                    setSortField(event.target.value || null);
-                    setSortOrder(event.target.value ? "asc" : null);
-                    setCurrentPage(1);
-                  }}
-                  className="h-9 min-w-0 max-w-40 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                >
-                  <option value="">مرتب‌سازی</option>
-                  {sortableColumns.map((column) => (
-                    <option key={column.key} value={column.dataIndex}>
-                      {column.title}
-                    </option>
-                  ))}
-                </select>
-                {sortField && (
-                  <GreenhouseButton
-                    onClick={() => {
-                      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-                      setCurrentPage(1);
-                    }}
-                    aria-label={
-                      sortOrder === "asc"
-                        ? "مرتب‌سازی نزولی"
-                        : "مرتب‌سازی صعودی"
-                    }
-                    variant="soft"
-                    icon={
-                      sortOrder === "asc" ? (
-                        <SortAscendingOutlined />
-                      ) : (
-                        <SortDescendingOutlined />
-                      )
-                    }
-                  />
-                )}
-              </div>
-            )}
-            {hasSearch && !loading && (
-              <span
-                role="status"
-                className="text-xs text-slate-500 dark:text-slate-400"
-              >
-                {persianNumber.format(processedData.length)} نتیجه
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {hasSearch && !loading && (
+            <span
+              role="status"
+              className="text-xs text-slate-500 dark:text-slate-400"
+            >
+              {persianNumber.format(total)} نتیجه
+            </span>
+          )}
+        </div>
 
         <div className="min-w-0 p-2.5 sm:p-3" aria-busy={loading}>
           {loading ? (
@@ -504,11 +524,10 @@ export default function Table<T extends object>({
         {pagination !== false && (
           <Pagination
             current={effectivePage}
-            total={processedData.length}
+            total={total}
             pageSize={pageSize}
             onChange={(page, size) => {
-              setCurrentPage(page);
-              setPageSize(size);
+              changeQuery({ page, pageSize: size });
               pagination.onChange?.(page, size);
             }}
             showSizeChanger={pagination.showSizeChanger}
