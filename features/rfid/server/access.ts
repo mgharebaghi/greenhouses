@@ -19,18 +19,40 @@ function sign(value: string) {
   if (!key || key.length < 32) throw Error("RFID unavailable");
   return createHmac("sha256", key).update(value).digest("base64url");
 }
-export function ticket(uid: number, station: string) {
+export const isWindowsStation = (station: unknown): station is string =>
+  typeof station === "string" && /^win-[a-f0-9]{32}$/.test(station);
+
+type BrowserClaims =
+  | { scope: "scan"; uid: number; station: string }
+  | { scope: "directory"; uid: number; name: string; legacyStations: string[] };
+
+function browserTicket(claims: BrowserClaims) {
   const body = Buffer.from(
     JSON.stringify({
-      scope: "scan",
-      uid,
-      station,
+      ...claims,
       nonce: randomUUID(),
       exp: Date.now() + 30000,
     }),
   ).toString("base64url");
   return body + "." + sign(body);
 }
+export function ticket(uid: number, station: string) {
+  return browserTicket({ scope: "scan", uid, station });
+}
+
+export function directoryTicket(uid: number, name: string) {
+  return browserTicket({
+    scope: "directory",
+    uid,
+    name:
+      name
+        .replace(/[\p{C}]/gu, "")
+        .trim()
+        .slice(0, 64) || "کاربر سایت",
+    legacyStations: stations(uid).slice(0, 32),
+  });
+}
+
 export function scanTime(receipt: string, uid: number, code: string) {
   const [body, sig, ...extra] = receipt.split(".");
   const expected = Buffer.from(sign(body));
@@ -45,7 +67,7 @@ export function scanTime(receipt: string, uid: number, code: string) {
   return r.scope === "read" &&
     r.uid === uid &&
     r.epc === code &&
-    stations(uid).includes(r.station) &&
+    (isWindowsStation(r.station) || stations(uid).includes(r.station)) &&
     Number.isSafeInteger(r.at) &&
     r.at <= Date.now() + 5000 &&
     r.at > Date.now() - 900000

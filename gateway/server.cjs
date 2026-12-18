@@ -1,5 +1,6 @@
 const { createServer } = require("node:http");
 const { createHmac, timingSafeEqual, randomUUID } = require("node:crypto");
+const { createPairing, stationPattern } = require("./pairing.cjs");
 const { WebSocketServer } = require("next/dist/compiled/ws");
 function same(a, b) {
   return (
@@ -15,9 +16,11 @@ function createGateway({ origin, key, devices, log = () => {} }) {
     !key ||
     key.length < 32 ||
     !devices ||
-    !Object.keys(devices).length ||
     new Set(Object.values(devices)).size !== Object.keys(devices).length ||
-    Object.keys(devices).some((name) => !/^[A-Za-z0-9_-]{1,48}$/.test(name)) ||
+    Object.keys(devices).some(
+      (name) =>
+        !/^[A-Za-z0-9_-]{1,48}$/.test(name) || stationPattern.test(name),
+    ) ||
     Object.values(devices).some(
       (v) => typeof v !== "string" || v.length < 32 || v === key,
     )
@@ -37,17 +40,30 @@ function createGateway({ origin, key, devices, log = () => {} }) {
   const stations = new Map(),
     used = new Map();
   const mac = (b) => createHmac("sha256", key).update(b).digest("base64url");
-  function consume(value) {
+  function verify(value) {
+    if (typeof value !== "string" || value.length > 4096) throw Error();
     const [body, sig, ...extra] = value.split(".");
     if (extra.length || !same(sig, mac(body))) throw Error();
-    const t = JSON.parse(Buffer.from(body, "base64url"));
+    return JSON.parse(Buffer.from(body, "base64url"));
+  }
+  function sign(payload) {
+    const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+    return body + "." + mac(body);
+  }
+  function consume(value, scope = "scan") {
+    const t = verify(value);
     if (
-      t.scope !== "scan" ||
+      t.scope !== scope ||
       !Number.isSafeInteger(t.exp) ||
       t.exp <= Date.now() ||
-      !t.nonce ||
+      t.exp > Date.now() + 30_000 ||
+      typeof t.nonce !== "string" ||
+      t.nonce.length < 1 ||
+      t.nonce.length > 100 ||
+      used.size >= 10_000 ||
       used.has(t.nonce) ||
-      !Number.isSafeInteger(t.uid)
+      !Number.isSafeInteger(t.uid) ||
+      t.uid <= 0
     )
       throw Error();
     used.set(t.nonce, t.exp);
@@ -59,6 +75,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
       else s.send(JSON.stringify(m));
     }
   };
+  const pairing = createPairing({ stations, send, sign, verify });
   function state(a) {
     return {
       type: "state",
@@ -70,6 +87,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
   }
   function broadcast(a) {
     for (const s of a.clients) send(s, state(a));
+    pairing.publish();
   }
   function finish(a, error, stop = true) {
     if (!a.owner) return;
@@ -85,6 +103,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
     let a,
       uid,
       device = false,
+      directory = false,
       budget = 40;
     s.alive = true;
     s.on("pong", () => (s.alive = true));
@@ -96,12 +115,15 @@ function createGateway({ origin, key, devices, log = () => {} }) {
       clearTimeout(deadline);
       clearTimeout(expiry);
       clearInterval(refill);
+      if (directory) pairing.removeBrowser(s);
       if (!a) return;
       if (a.device === s) {
         log("offline", a.station);
         a.device = null;
         a.ready = false;
         a.detail = "";
+        if (a.enrolled) stations.delete(a.station);
+        pairing.settle(a, false);
         finish(a, "offline", false);
         broadcast(a);
       }
@@ -112,7 +134,35 @@ function createGateway({ origin, key, devices, log = () => {} }) {
       try {
         if (binary || --budget < 0) throw Error();
         const m = JSON.parse(raw.toString());
+        if (directory) {
+          if (m.type === "refresh") {
+            const t = consume(m.ticket, "directory");
+            if (t.uid !== uid) throw Error();
+            pairing.registerBrowser(s, t);
+            expiry.refresh();
+          } else if (m.type === "pair") pairing.request(s, m.station);
+          else throw Error();
+          return;
+        }
         if (!a) {
+          if (m.type === "directory" && req.headers.origin === origin) {
+            const t = consume(m.ticket, "directory");
+            uid = t.uid;
+            directory = true;
+            pairing.registerBrowser(s, t);
+            clearTimeout(deadline);
+            expiry = setTimeout(() => s.close(4001), 65000);
+            return;
+          }
+          if (m.type === "device-enroll" && !req.headers.origin) {
+            a = pairing.enroll(m, s);
+            device = true;
+            clearTimeout(deadline);
+            log("connected", a.station);
+            send(s, { type: "welcome" });
+            broadcast(a);
+            return;
+          }
           let station = m.station;
           if (
             m.type === "device" &&
@@ -127,8 +177,17 @@ function createGateway({ origin, key, devices, log = () => {} }) {
             uid = t.uid;
             expiry = setTimeout(() => s.close(4001), 65000);
           } else throw Error();
-          if (typeof station !== "string" || !Object.hasOwn(devices, station))
-            throw Error();
+          if (typeof station !== "string") throw Error();
+          if (stationPattern.test(station)) {
+            a = stations.get(station);
+            if (device || !a?.device || !a.enrolled || a.uid !== uid)
+              throw Error();
+            a.clients.add(s);
+            clearTimeout(deadline);
+            broadcast(a);
+            return;
+          }
+          if (!Object.hasOwn(devices, station)) throw Error();
           if (!stations.has(station))
             stations.set(station, {
               station,
@@ -149,6 +208,7 @@ function createGateway({ origin, key, devices, log = () => {} }) {
         }
         if (device) {
           if (a.device !== s) throw Error();
+          if (pairing.deviceMessage(a, s, m)) return;
           if (m.type === "status") {
             if (a.ready !== (m.ready === true))
               log(m.ready === true ? "ready" : "disconnected", a.station);
@@ -169,20 +229,17 @@ function createGateway({ origin, key, devices, log = () => {} }) {
             !/^(?:[0-9A-F]{2}){1,50}$/.test(m.epc)
           )
             throw Error();
-          const body = Buffer.from(
-            JSON.stringify({
+          send(a.owner, {
+            type: "tag",
+            id: a.id,
+            epc: m.epc,
+            receipt: sign({
               scope: "read",
               station: a.station,
               uid: a.owner.uid,
               epc: m.epc,
               at: Date.now(),
             }),
-          ).toString("base64url");
-          send(a.owner, {
-            type: "tag",
-            id: a.id,
-            epc: m.epc,
-            receipt: body + "." + mac(body),
           });
           finish(a);
           return;

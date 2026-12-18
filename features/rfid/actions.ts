@@ -3,6 +3,7 @@ export {
   exportTags,
   tagExists,
   scanTicket,
+  stationDirectoryTicket,
   registerTag,
   updateTag,
   deleteTag,

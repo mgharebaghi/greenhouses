@@ -17,20 +17,23 @@ import useSavedForm from "@/shared/forms/useSavedForm";
 import { tagExists, registerTag, updateTag } from "../actions";
 import { statuses, types, type TagRow } from "../domain/tag";
 import { useReader } from "./useReader";
+import ReaderPicker from "./ReaderPicker";
 const options = (values: readonly string[]) =>
   values.map((value) => ({ value, label: value }));
 export default function AddTag({
-  stations,
   record,
   close,
   refresh,
 }: {
-  stations: string[];
   record?: TagRow;
   close: () => void;
   refresh: () => Promise<void>;
 }) {
-  const [station, choose] = useState(stations[0] || "");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [reader, setReader] = useState<{
+    station: string;
+    name: string;
+  } | null>(null);
   const [kind, setKind] = useState<string>(record?.kind ?? types[0]),
     [status, setStatus] = useState<string>(record?.status ?? statuses[0]);
   const [code, setCode] = useState(record?.code ?? ""),
@@ -61,14 +64,11 @@ export default function AddTag({
   }, [code, receipt, record?.ID]);
   const repeated = !!duplicate && duplicate === code.trim().toUpperCase();
   const saved = useSavedForm();
-  const { state, issue, scanning, toggle } = useReader(
-    station,
-    (epc, proof) => {
-      setCode(epc);
-      setReceipt(proof);
-      setError("");
-    },
-  );
+  const { state, issue, scanning, stop } = useReader(reader, (epc, proof) => {
+    setCode(epc);
+    setReceipt(proof);
+    setError("");
+  });
   const locked = scanning || busy || !!saved.saved;
   async function save() {
     if (locked || repeated || !code.trim()) return;
@@ -129,27 +129,19 @@ export default function AddTag({
                         : "default"
                 }
                 text={
-                  !station
-                    ? "ایستگاه مجاز تعریف نشده"
-                    : scanning
-                      ? "در حال خواندن…"
-                      : state.busy
-                        ? "ایستگاه مشغول است"
-                        : state.ready
-                          ? "دستگاه آماده است"
-                          : state.online
-                            ? "سرویس متصل است، دستگاه پیدا نشد"
-                            : "سرویس آفلاین است"
+                  scanning
+                    ? "در حال خواندن…"
+                    : state.busy
+                      ? "ایستگاه مشغول است"
+                      : state.ready
+                        ? "دستگاه آماده است"
+                        : "دستگاهی آمادهٔ خواندن نیست"
                 }
               />
-              {stations.length > 0 && (
-                <Select
-                  aria-label="ایستگاه"
-                  disabled={locked}
-                  value={station}
-                  options={options(stations)}
-                  onChange={choose}
-                />
+              {reader && (
+                <bdi className="max-w-full break-words text-sm font-medium">
+                  {reader.name}
+                </bdi>
               )}
             </div>
             {state.detail && (
@@ -161,17 +153,13 @@ export default function AddTag({
               fullWidth
               variant={scanning ? "danger" : "primary"}
               disabled={
-                !scanning &&
-                (!state.ready ||
-                  state.busy ||
-                  busy ||
-                  !!saved.saved ||
-                  kind !== types[0])
+                !scanning && (busy || !!saved.saved || kind !== types[0])
               }
               icon={scanning ? <StopOutlined /> : <ScanOutlined />}
               onClick={() => {
                 setError("");
-                toggle();
+                if (scanning) stop();
+                else setPickerOpen(true);
               }}
             >
               {scanning ? "توقف خواندن" : code ? "خواندن مجدد" : "خواندن تگ"}
@@ -240,6 +228,15 @@ export default function AddTag({
           )}
         </FormGrid>
       </Form>
+      {pickerOpen && (
+        <ReaderPicker
+          close={() => setPickerOpen(false)}
+          select={(device) => {
+            setReader({ station: device.station, name: device.name });
+            setPickerOpen(false);
+          }}
+        />
+      )}
     </FormModal>
   );
 }

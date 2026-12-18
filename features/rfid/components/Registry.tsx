@@ -214,7 +214,6 @@ export default function Registry(initial: Data) {
       )}
       {form && (
         <AddTag
-          stations={data.stations}
           record={form.record}
           close={() => setForm(null)}
           refresh={refresh}
