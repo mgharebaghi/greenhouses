@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type TableQuery,
   displayCell,
   fieldValue,
   filterAndSort,
@@ -78,6 +79,12 @@ interface TableProps<T extends object> {
   columns: Column<T>[];
   dataSource: T[];
   rowKey: string | ((record: T) => string);
+  remote?: {
+    total: number;
+    onChange: (query: TableQuery) => void;
+    searchLabel?: string;
+    maxLength?: number;
+  };
   loading?: boolean;
   pagination?: PaginationConfig | false;
   scroll?: { x?: number; y?: number };
@@ -144,6 +151,7 @@ export default function Table<T extends object>({
   columns,
   dataSource,
   rowKey,
+  remote,
   loading = false,
   pagination = {},
   scroll,
@@ -192,9 +200,10 @@ export default function Table<T extends object>({
   );
   const showCards = availableWidth < minimumTableWidth + 26;
 
+  const serverSide = !!remote;
   const hasSearch = Boolean(searchText.trim());
   const searchIndex = useMemo(() => {
-    if (!hasSearch) return undefined;
+    if (serverSide || !hasSearch) return undefined;
     const renderedColumns = columns.filter(
       (column) =>
         column.render &&
@@ -206,41 +215,53 @@ export default function Table<T extends object>({
         getRenderedText(renderCell(column, row, index)),
       ),
     );
-  }, [columns, dataSource, hasSearch]);
+  }, [columns, dataSource, hasSearch, serverSide]);
   const processedData = useMemo(
     () =>
-      filterAndSort(dataSource, searchText, sortField, sortOrder, searchIndex),
-    [dataSource, searchText, sortField, sortOrder, searchIndex],
+      serverSide
+        ? dataSource
+        : filterAndSort(
+            dataSource,
+            searchText,
+            sortField,
+            sortOrder,
+            searchIndex,
+          ),
+    [serverSide, dataSource, searchText, sortField, sortOrder, searchIndex],
   );
-  const effectivePage = visiblePage(
-    currentPage,
-    processedData.length,
-    pageSize,
-  );
+  const total = remote?.total ?? processedData.length;
+  const activePage =
+    remote && pagination ? (pagination.current ?? currentPage) : currentPage;
+  const effectivePage = visiblePage(activePage, total, pageSize);
   const paginatedData =
-    pagination === false
+    serverSide || pagination === false
       ? processedData
       : processedData.slice(
           (effectivePage - 1) * pageSize,
           effectivePage * pageSize,
         );
 
-  const changeSearch = (text: string) => {
-    setSearchText(text);
-    setCurrentPage(1);
+  const changeQuery = (patch: Partial<TableQuery>) => {
+    const next = {
+      page: 1,
+      pageSize,
+      search: searchText,
+      sortField,
+      sortOrder,
+      ...patch,
+    };
+    setSearchText(next.search);
+    setSortField(next.sortField);
+    setSortOrder(next.sortOrder);
+    setCurrentPage(next.page);
+    setPageSize(next.pageSize);
+    remote?.onChange(next);
   };
-
+  const changeSearch = (search: string) => changeQuery({ search });
   const handleSort = (field: string) => {
-    if (sortField !== field) {
-      setSortField(field);
-      setSortOrder("asc");
-    } else if (sortOrder === "asc") {
-      setSortOrder("desc");
-    } else {
-      setSortField(null);
-      setSortOrder(null);
-    }
-    setCurrentPage(1);
+    const order =
+      sortField !== field ? "asc" : sortOrder === "asc" ? "desc" : null;
+    changeQuery({ sortField: order ? field : null, sortOrder: order });
   };
 
   const getRowKey = (record: T, index: number) =>
@@ -260,8 +281,11 @@ export default function Table<T extends object>({
             <input
               ref={searchInput}
               type="text"
-              aria-label="جست‌وجو در همهٔ فیلدها"
-              placeholder="جست‌وجو در همهٔ فیلدها…"
+              aria-label={remote?.searchLabel ?? "جست‌وجو در همهٔ فیلدها"}
+              maxLength={remote?.maxLength}
+              placeholder={
+                (remote?.searchLabel ?? "جست‌وجو در همهٔ فیلدها") + "…"
+              }
               value={searchText}
               onChange={(event) => changeSearch(event.target.value)}
               className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
@@ -285,9 +309,10 @@ export default function Table<T extends object>({
                 value={sortField ?? ""}
                 aria-label="مرتب‌سازی بر اساس"
                 onChange={(event) => {
-                  setSortField(event.target.value || null);
-                  setSortOrder(event.target.value ? "asc" : null);
-                  setCurrentPage(1);
+                  changeQuery({
+                    sortField: event.target.value || null,
+                    sortOrder: event.target.value ? "asc" : null,
+                  });
                 }}
                 className="h-9 min-w-0 max-w-40 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
@@ -301,8 +326,9 @@ export default function Table<T extends object>({
               {sortField && (
                 <GreenhouseButton
                   onClick={() => {
-                    setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-                    setCurrentPage(1);
+                    changeQuery({
+                      sortOrder: sortOrder === "asc" ? "desc" : "asc",
+                    });
                   }}
                   aria-label={
                     sortOrder === "asc" ? "مرتب‌سازی نزولی" : "مرتب‌سازی صعودی"
@@ -324,7 +350,7 @@ export default function Table<T extends object>({
               role="status"
               className="text-xs text-slate-500 dark:text-slate-400"
             >
-              {persianNumber.format(processedData.length)} نتیجه
+              {persianNumber.format(total)} نتیجه
             </span>
           )}
         </div>
@@ -498,11 +524,10 @@ export default function Table<T extends object>({
         {pagination !== false && (
           <Pagination
             current={effectivePage}
-            total={processedData.length}
+            total={total}
             pageSize={pageSize}
             onChange={(page, size) => {
-              setCurrentPage(page);
-              setPageSize(size);
+              changeQuery({ page, pageSize: size });
               pagination.onChange?.(page, size);
             }}
             showSizeChanger={pagination.showSizeChanger}

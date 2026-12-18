@@ -12,6 +12,10 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    files: ["gateway/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
     files: ["app/icon.tsx"],
     // ImageResponse renders through Satori and requires a native image element.
     rules: { "@next/next/no-img-element": "off" },

@@ -1,6 +1,6 @@
 {
   "prisma/migrations/20251004094925_init/migration.sql": "0afe073f4d35b35fdb54e63d13eb361250583530f8054499ca9f464e4747f04b",
   "prisma/migrations/migration_lock.toml": "4374e08ac7359a92263725f17df74111da4850bfac589668370ecd46406a8f86",
-  "prisma/schema.prisma": "c861d3af543d5c3bcf8ded4b490e1cdbe9f5f6db13e6429d0b4f6b4be98cf497",
+  "prisma/schema.prisma": "3b77a9a3511721a5ff752de28808b0103367637dbc7ecb7a8b52e34ac1099cbd",
   "prisma/migrations/20261209120000_person_registry_link/migration.sql": "2bc535c1664e25715d8901f6668e2738d883a6e7796947052dc3107545ecb4ba"
 }
