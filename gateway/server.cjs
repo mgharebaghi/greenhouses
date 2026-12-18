@@ -9,29 +9,50 @@ function same(a, b) {
     timingSafeEqual(Buffer.from(a), Buffer.from(b))
   );
 }
-function createGateway({ origin, key, devices }) {
+function createGateway({ origin, key, devices, log = () => {} }) {
   if (
     !/^https:\/\/[^/]+$/.test(origin) ||
     !key ||
     key.length < 32 ||
     !devices ||
     !Object.keys(devices).length ||
+    new Set(Object.values(devices)).size !== Object.keys(devices).length ||
+    Object.keys(devices).some((name) => !/^[A-Za-z0-9_-]{1,48}$/.test(name)) ||
     Object.values(devices).some(
       (v) => typeof v !== "string" || v.length < 32 || v === key,
     )
   )
     throw Error("Invalid RFID environment");
-  const server = createServer((_req, res) => res.writeHead(404).end());
+  const server = createServer((req, res) =>
+    res.writeHead(req.url === "/healthz" ? 200 : 404).end(),
+  );
   const wss = new WebSocketServer({
     server,
     path: "/ws/rfid",
     maxPayload: 4096,
     perMessageDeflate: false,
-    verifyClient: (info) => !info.origin || info.origin === origin,
+    verifyClient: (info) =>
+      wss.clients.size < 500 && (!info.origin || info.origin === origin),
   });
   const stations = new Map(),
     used = new Map();
   const mac = (b) => createHmac("sha256", key).update(b).digest("base64url");
+  function consume(value) {
+    const [body, sig, ...extra] = value.split(".");
+    if (extra.length || !same(sig, mac(body))) throw Error();
+    const t = JSON.parse(Buffer.from(body, "base64url"));
+    if (
+      t.scope !== "scan" ||
+      !Number.isSafeInteger(t.exp) ||
+      t.exp <= Date.now() ||
+      !t.nonce ||
+      used.has(t.nonce) ||
+      !Number.isSafeInteger(t.uid)
+    )
+      throw Error();
+    used.set(t.nonce, t.exp);
+    return t;
+  }
   const send = (s, m) => {
     if (s?.readyState === 1) {
       if (s.bufferedAmount > 65536) s.terminate();
@@ -55,6 +76,7 @@ function createGateway({ origin, key, devices }) {
     if (stop) send(a.device, { type: "stop", id: a.id });
     if (error) send(a.owner, { type: "error", error });
     clearInterval(a.timer);
+    clearTimeout(a.limit);
     a.owner = null;
     a.id = null;
     broadcast(a);
@@ -76,6 +98,7 @@ function createGateway({ origin, key, devices }) {
       clearInterval(refill);
       if (!a) return;
       if (a.device === s) {
+        log("offline", a.station);
         a.device = null;
         a.ready = false;
         a.detail = "";
@@ -99,15 +122,10 @@ function createGateway({ origin, key, devices }) {
           ) {
             device = true;
           } else if (m.type === "browser" && req.headers.origin === origin) {
-            const [body, sig, ...extra] = m.ticket.split(".");
-            if (extra.length || !same(sig, mac(body))) throw Error();
-            const t = JSON.parse(Buffer.from(body, "base64url"));
-            if (t.scope !== "scan" || t.exp < Date.now() || used.has(t.nonce))
-              throw Error();
-            used.set(t.nonce, t.exp);
+            const t = consume(m.ticket);
             station = t.station;
             uid = t.uid;
-            expiry = setTimeout(() => s.close(4001), 300000);
+            expiry = setTimeout(() => s.close(4001), 65000);
           } else throw Error();
           if (typeof station !== "string" || !Object.hasOwn(devices, station))
             throw Error();
@@ -123,6 +141,7 @@ function createGateway({ origin, key, devices }) {
           if (device) {
             if (a.device) throw Error();
             a.device = s;
+            log("connected", station);
             send(s, { type: "welcome" });
           } else a.clients.add(s);
           broadcast(a);
@@ -131,6 +150,8 @@ function createGateway({ origin, key, devices }) {
         if (device) {
           if (a.device !== s) throw Error();
           if (m.type === "status") {
+            if (a.ready !== (m.ready === true))
+              log(m.ready === true ? "ready" : "disconnected", a.station);
             a.ready = m.ready === true;
             a.detail = String(m.detail || "").slice(0, 100);
             if (!a.ready) finish(a, "reader");
@@ -166,6 +187,12 @@ function createGateway({ origin, key, devices }) {
           finish(a);
           return;
         }
+        if (m.type === "refresh") {
+          const t = consume(m.ticket);
+          if (t.uid !== uid || t.station !== a.station) throw Error();
+          expiry.refresh();
+          return;
+        }
         if (m.type === "stop") {
           if (a.owner === s) finish(a);
           return;
@@ -176,6 +203,7 @@ function createGateway({ origin, key, devices }) {
         s.uid = uid;
         a.owner = s;
         a.id = randomUUID();
+        a.limit = setTimeout(() => finish(a, "timeout"), 60000);
         a.timer = setInterval(() => {
           if (a.owner?.readyState === 1 && a.owner.alive)
             send(a.device, { type: "renew", id: a.id });
@@ -214,5 +242,9 @@ if (require.main === module)
   createGateway({
     origin: process.env.RFID_ORIGIN,
     key: process.env.RFID_SIGNING_KEY,
+    log: (event, station) =>
+      console.info(
+        JSON.stringify({ event, station, time: new Date().toISOString() }),
+      ),
     devices: JSON.parse(process.env.RFID_DEVICES || "{}"),
   }).server.listen(8787, "0.0.0.0");

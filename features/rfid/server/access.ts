@@ -1,7 +1,13 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 export function stations(id: number): string[] {
-  const list = JSON.parse(process.env.RFID_ACCESS || "{}")[String(id)];
+  let list: unknown;
+  try {
+    list = JSON.parse(process.env.RFID_ACCESS || "{}")[String(id)];
+  } catch {
+    console.error("Invalid RFID_ACCESS configuration");
+    return [];
+  }
   return Array.isArray(list)
     ? list.filter(
         (x) => typeof x === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(x),
@@ -45,4 +51,11 @@ export function scanTime(receipt: string, uid: number, code: string) {
     r.at > Date.now() - 900000
     ? new Date(r.at)
     : null;
+}
+
+export function gatewayUrl() {
+  const host = process.env.RFID_GATEWAY_HOST;
+  if (!host) return null;
+  if (!/^[a-z0-9.-]+$/i.test(host)) throw Error("Invalid RFID gateway host");
+  return "wss://" + host + "/ws/rfid";
 }

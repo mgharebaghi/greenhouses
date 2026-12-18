@@ -3,45 +3,58 @@ import { requireSession } from "@/server/auth/require-session";
 import { actionError, readError } from "@/server/actions/errors";
 import { prisma } from "@/server/db/prisma";
 import { serializableTransaction } from "@/server/db/transaction";
-import { revalidatePath } from "next/cache";
-import { tagInput, types, type TagRow } from "../domain/tag";
-import { stations, ticket, scanTime } from "./access";
-export async function registry(): Promise<{
-  rows: TagRow[];
-  stations: string[];
-}> {
+import { pageSize, rows } from "./list";
+import { tagInput, types } from "../domain/tag";
+import { stations, ticket, scanTime, gatewayUrl } from "./access";
+export async function registry(page = 1, query = "") {
   try {
     const { id } = await requireSession();
-    const rows = await prisma.tbl_RFIDs.findMany({
-      orderBy: { ID: "desc" },
-      select: {
-        ID: true,
-        RFIDTagCode: true,
-        RFIDType: true,
-        Status: true,
-        DateAdded: true,
-        LastScannedAt: true,
-      },
-    });
-    return {
-      stations: stations(id),
-      rows: rows.map((r) => ({
-        ID: r.ID,
-        code: r.RFIDTagCode ?? "",
-        kind: r.RFIDType ?? "",
-        status: r.Status ?? "",
-        added: r.DateAdded?.toISOString() ?? "",
-        last: r.LastScannedAt?.toISOString() ?? "",
-      })),
-    };
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      page > 43000000 ||
+      typeof query !== "string" ||
+      query.length > 100
+    )
+      throw Error("Invalid query");
+    const text = query.trim();
+    const where = text
+      ? {
+          OR: [
+            { RFIDTagCode: { contains: text.toUpperCase() } },
+            { RFIDType: { contains: text } },
+            { Status: { equals: text } },
+          ],
+        }
+      : {};
+    const [items, total] = await Promise.all([
+      rows(where, (page - 1) * pageSize, pageSize),
+      prisma.tbl_RFIDs.count({ where }),
+    ]);
+    return { rows: items, total, stations: stations(id), page, pageSize };
   } catch (e) {
     throw readError(e);
   }
 }
+export async function exportTags(before?: number) {
+  await requireSession();
+  if (before !== undefined && !Number.isSafeInteger(before))
+    throw Error("Invalid cursor");
+  return rows(before === undefined ? {} : { ID: { lt: before } }, 0, 1000);
+}
+export async function tagExists(code: string) {
+  await requireSession();
+  if (typeof code !== "string" || !/^(?:[0-9A-F]{2}){1,50}$/.test(code))
+    throw Error("Invalid EPC");
+  return !!(await prisma.tbl_RFIDs.findFirst({
+    where: { RFIDTagCode: code },
+    select: { ID: true },
+  }));
+}
 export async function scanTicket(station: string) {
   const { id } = await requireSession();
   if (!stations(id).includes(station)) throw Error("ایستگاه مجاز نیست");
-  return ticket(id, station);
+  return { ticket: ticket(id, station), url: gatewayUrl() };
 }
 export async function registerTag(input: unknown) {
   const duplicate = {
@@ -71,7 +84,7 @@ export async function registerTag(input: unknown) {
         })
       )
         return false;
-      await tx.tbl_RFIDs.create({
+      const saved = await tx.tbl_RFIDs.create({
         data: {
           RFIDTagCode: code,
           Status: status,
@@ -81,10 +94,19 @@ export async function registerTag(input: unknown) {
         },
         select: { ID: true },
       });
+      const matches = await tx.tbl_RFIDs.findMany({
+        where: { RFIDTagCode: code },
+        select: { ID: true },
+        take: 2,
+      });
+      if (matches.length !== 1 || matches[0].ID !== saved.ID)
+        throw Object.assign(new Error("RFID verification failed"), {
+          code: matches.length > 1 ? "P2002" : "VERIFY",
+        });
       return true;
     });
     if (!created) return duplicate;
-    revalidatePath("/dashboard/rfid");
+
     return { status: "ok" as const, message: "تگ ثبت شد." };
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") return duplicate;

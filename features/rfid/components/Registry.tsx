@@ -1,17 +1,14 @@
 "use client";
-import { useState } from "react";
-import { Badge, Button, Input, Select, Tag } from "antd";
-import { ScanOutlined, StopOutlined } from "@ant-design/icons";
+import { useState, useRef } from "react";
+import { Input, Tag } from "antd";
 import InsertionRow from "@/shared/components/InsertionRow";
 import Table, { type Column } from "@/shared/components/Table";
-import FormModal from "@/shared/components/FormModal";
-import { FormActions } from "@/shared/components/FormControls";
-import useSavedForm from "@/shared/forms/useSavedForm";
+import Pagination from "@/shared/components/Pagination";
 import { csvRows } from "@/shared/exports/csv";
 import { download, generateCsv, mkConfig } from "export-to-csv";
-import { registry, registerTag } from "../actions";
-import { statuses, types, type TagRow } from "../domain/tag";
-import { useReader } from "./useReader";
+import { registry, exportTags } from "../actions";
+import type { TagRow } from "../domain/tag";
+import AddTag from "./AddTag";
 const fields = [
   ["code", "کد تگ"],
   ["kind", "نوع تگ"],
@@ -26,6 +23,7 @@ const date = new Intl.DateTimeFormat("fa-IR", {
   timeZone: "Asia/Tehran",
 });
 const columns: Column<TagRow>[] = fields.map(([key, title]) => ({
+  sortable: false,
   key,
   title,
   dataIndex: key,
@@ -47,225 +45,103 @@ const columns: Column<TagRow>[] = fields.map(([key, title]) => ({
     return value ? date.format(new Date(value)) : "—";
   },
 }));
-const options = (values: readonly string[]) =>
-  values.map((value) => ({ value, label: value }));
-function AddTag({
-  stations,
-  close,
-  refresh,
-}: {
-  stations: string[];
-  close: () => void;
-  refresh: () => Promise<void>;
-}) {
-  const [station, choose] = useState(stations[0] || "");
-  const [kind, setKind] = useState<string>(types[0]),
-    [status, setStatus] = useState<string>(statuses[0]);
-  const [code, setCode] = useState(""),
-    [receipt, setReceipt] = useState<string>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const saved = useSavedForm();
-  const { state, issue, scanning, toggle } = useReader(
-    station,
-    (epc, proof) => {
-      setCode(epc);
-      setReceipt(proof);
-      setError("");
-    },
-  );
-  const locked = scanning || busy || !!saved.saved;
-  async function save() {
-    if (locked || !code.trim()) return;
-    setBusy(true);
+type Data = Awaited<ReturnType<typeof registry>>;
+export default function Registry(initial: Data) {
+  const [data, setData] = useState(initial),
+    [open, setOpen] = useState(false),
+    [loading, setLoading] = useState(false),
+    [query, setQuery] = useState(""),
+    [error, setError] = useState(""),
+    [exporting, setExporting] = useState(false);
+  const generation = useRef(0),
+    filter = useRef("");
+  async function load(page: number, text: string) {
+    const id = ++generation.current;
+    setLoading(true);
     setError("");
     try {
-      const result = await registerTag({ code, kind, status, receipt });
-      if (result.status === "error") setError(result.message);
-      else await saved.complete(result.message, refresh, close);
-    } catch {
-      setError("ثبت تأیید نشد. فهرست تگ‌ها را بررسی کنید.");
+      const next = await registry(page, text);
+      if (generation.current === id) {
+        filter.current = text;
+        setData(next);
+      }
+    } catch (e) {
+      if (generation.current === id)
+        setError("دریافت فهرست ناموفق بود. دوباره تلاش کنید.");
+      throw e;
     } finally {
-      setBusy(false);
+      if (generation.current === id) setLoading(false);
     }
   }
-  return (
-    <FormModal
-      open
-      width={580}
-      heading="افزودن تگ RFID"
-      savedForm={saved}
-      onClose={close}
-      busy={busy}
-    >
-      <form
-        className="p-5 space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:bg-slate-900 dark:border-slate-700 space-y-3">
-          <div
-            className="flex flex-wrap items-center justify-between gap-2"
-            role="status"
-          >
-            <Badge
-              status={
-                scanning
-                  ? "processing"
-                  : state.ready
-                    ? "success"
-                    : state.online
-                      ? "warning"
-                      : "default"
-              }
-              text={
-                !station
-                  ? "ایستگاه مجاز تعریف نشده"
-                  : scanning
-                    ? "در حال خواندن…"
-                    : state.busy
-                      ? "ایستگاه مشغول است"
-                      : state.ready
-                        ? "دستگاه آماده است"
-                        : state.online
-                          ? "سرویس متصل است، دستگاه پیدا نشد"
-                          : "سرویس آفلاین است"
-              }
-            />
-            {stations.length > 0 && (
-              <Select
-                aria-label="ایستگاه"
-                disabled={locked}
-                value={station}
-                options={options(stations)}
-                onChange={choose}
-              />
-            )}
-          </div>
-          {state.detail && (
-            <div dir="ltr" className="text-xs text-slate-500">
-              {state.detail}
-            </div>
-          )}
-          <Button
-            block
-            type={scanning ? "default" : "primary"}
-            danger={scanning}
-            disabled={
-              !scanning &&
-              (!state.ready ||
-                state.busy ||
-                busy ||
-                !!saved.saved ||
-                kind !== types[0])
-            }
-            icon={scanning ? <StopOutlined /> : <ScanOutlined />}
-            onClick={() => {
-              setError("");
-              toggle();
-            }}
-          >
-            {scanning ? "توقف خواندن" : code ? "خواندن مجدد" : "خواندن تگ"}
-          </Button>
-          {issue && (
-            <div role="alert" className="text-amber-700 dark:text-amber-300">
-              {issue}
-            </div>
-          )}
-        </section>
-        <label className="block">
-          کد تگ
-          <Input
-            dir="ltr"
-            className="mt-2 font-mono"
-            maxLength={100}
-            autoComplete="off"
-            value={code}
-            disabled={locked}
-            onChange={(e) => {
-              setCode(e.target.value.toUpperCase());
-              setReceipt(undefined);
-              setError("");
-            }}
-          />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <label>
-            نوع تگ
-            <Select
-              className="w-full mt-2"
-              disabled={locked}
-              options={options(types)}
-              value={kind}
-              onChange={(v) => {
-                setKind(v);
-                if (receipt) {
-                  setReceipt(undefined);
-                  setCode("");
-                }
-              }}
-            />
-          </label>
-          <label>
-            وضعیت
-            <Select
-              className="w-full mt-2"
-              disabled={locked}
-              options={options(statuses)}
-              value={status}
-              onChange={setStatus}
-            />
-          </label>
-        </div>
-        {kind !== types[0] && <p>برای این نوع، کد را دستی وارد کنید.</p>}
-        {error && (
-          <p role="alert" className="text-red-600">
-            {error}
-          </p>
-        )}
-        <FormActions
-          loading={busy}
-          onCancel={close}
-          submitDisabled={scanning || !code.trim()}
-        />
-      </form>
-    </FormModal>
-  );
-}
-export default function Registry({
-  rows,
-  stations,
-}: {
-  rows: TagRow[];
-  stations: string[];
-}) {
-  const [data, setData] = useState(rows),
-    [open, setOpen] = useState(false);
+  async function csv() {
+    if (exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      const all: TagRow[] = [];
+      for (;;) {
+        const batch = await exportTags(all.at(-1)?.ID);
+        all.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      const config = mkConfig({
+        filename: "rfid-tags",
+        columnHeaders: headers,
+        useKeysAsHeaders: false,
+      });
+      download(config)(generateCsv(config)(csvRows(all, headers)));
+    } catch {
+      setError("دریافت خروجی ممکن نشد.");
+    } finally {
+      setExporting(false);
+    }
+  }
   return (
     <div className="dashboard-page">
       <div className="w-full">
         <InsertionRow
-          data={data}
+          total={data.total}
           text="تگ RFID"
           insertOnclick={() => setOpen(true)}
-          csvOnclick={() => {
-            const config = mkConfig({
-              filename: "rfid-tags",
-              columnHeaders: headers,
-              useKeysAsHeaders: false,
-            });
-            download(config)(generateCsv(config)(csvRows(data, headers)));
-          }}
+          csvOnclick={() => void csv()}
+          msg={exporting ? "در حال دریافت همه تگ‌ها…" : undefined}
         />
-        <Table dataSource={data} columns={columns} rowKey="ID" />
+        <div className="p-3">
+          <Input.Search
+            value={query}
+            maxLength={100}
+            allowClear
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="جست‌وجوی کد، نوع یا وضعیت تگ"
+            onSearch={(q) => void load(1, q).catch(() => {})}
+            enterButton="جست‌وجو"
+          />
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <Table
+          hideToolbar
+          loading={loading}
+          dataSource={data.rows}
+          columns={columns}
+          rowKey="ID"
+          pagination={false}
+        />
+        <Pagination
+          total={data.total}
+          pageSize={data.pageSize}
+          current={data.page}
+          showSizeChanger={false}
+          onChange={(page) => void load(page, filter.current).catch(() => {})}
+        />
       </div>
       {open && (
         <AddTag
-          stations={stations}
+          stations={data.stations}
           close={() => setOpen(false)}
-          refresh={async () => setData((await registry()).rows)}
+          refresh={async () => {
+            setQuery("");
+            await load(1, "");
+          }}
         />
       )}
     </div>

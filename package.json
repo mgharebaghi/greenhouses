@@ -6,13 +6,14 @@
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "node .next/standalone/server.js",
-    "lint": "eslint app features server shared tests scripts prisma next.config.ts --max-warnings 0",
+    "lint": "eslint gateway app features server shared tests scripts prisma next.config.ts --max-warnings 0",
     "test": "tsx --test tests/*.test.ts",
     "test:architecture": "node scripts/check-architecture.mjs",
     "typecheck": "tsc --noEmit --incremental false",
-    "format": "prettier --write app features server shared tests docs scripts package.json next.config.ts eslint.config.mjs --ignore-path .gitignore",
-    "format:check": "prettier --check app features server shared tests docs scripts package.json next.config.ts eslint.config.mjs --ignore-path .gitignore",
-    "check": "npm run lint && npm run typecheck && npm test",
+    "format": "prettier --write gateway app features server shared tests docs scripts package.json next.config.ts eslint.config.mjs --ignore-path .gitignore",
+    "format:check": "prettier --check gateway app features server shared tests docs scripts package.json next.config.ts eslint.config.mjs --ignore-path .gitignore",
+    "test:gateway": "node --test gateway/test.cjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:gateway",
     "postbuild": "node scripts/prepare-standalone.mjs && node scripts/check-build-output.mjs"
   },
   "prisma": {

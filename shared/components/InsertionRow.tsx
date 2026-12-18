@@ -12,16 +12,18 @@ export default function InsertionRow({
   csvOnclick,
   msg,
   data,
+  total,
   btnDisabled,
 }: {
   text: string;
   insertOnclick: () => void;
   csvOnclick: () => void;
   msg?: string;
+  total?: number;
   data?: readonly unknown[];
   btnDisabled?: boolean;
 }) {
-  const dataCount = data?.length || 0;
+  const dataCount = total ?? data?.length ?? 0;
 
   return (
     <div

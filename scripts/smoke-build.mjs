@@ -58,6 +58,7 @@ try {
   assert.equal((await fetch(`${origin}/fakoor-logo.png`)).status, 200);
   assert.equal((await fetch(`${origin}/icon`)).status, 200);
   for (const route of [
+    "/dashboard/rfid",
     "/dashboard/people",
     "/dashboard/orders",
     "/dashboard/seed-package",

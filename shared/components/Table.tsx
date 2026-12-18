@@ -78,6 +78,7 @@ interface TableProps<T extends object> {
   columns: Column<T>[];
   dataSource: T[];
   rowKey: string | ((record: T) => string);
+  hideToolbar?: boolean;
   loading?: boolean;
   pagination?: PaginationConfig | false;
   scroll?: { x?: number; y?: number };
@@ -144,6 +145,7 @@ export default function Table<T extends object>({
   columns,
   dataSource,
   rowKey,
+  hideToolbar = false,
   loading = false,
   pagination = {},
   scroll,
@@ -254,80 +256,84 @@ export default function Table<T extends object>({
       className={clsx("min-w-0 w-full pb-5 sm:pb-8", className)}
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2.5 sm:px-4 dark:border-slate-700/70 dark:bg-slate-800/65">
-          <div className="relative min-w-0 flex-[1_1_14rem] sm:max-w-sm">
-            <SearchOutlined className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input
-              ref={searchInput}
-              type="text"
-              aria-label="جست‌وجو در همهٔ فیلدها"
-              placeholder="جست‌وجو در همهٔ فیلدها…"
-              value={searchText}
-              onChange={(event) => changeSearch(event.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
-            />
-            {searchText && (
-              <GreenhouseButton
-                aria-label="پاک کردن جست‌وجو"
-                onClick={() => {
-                  changeSearch("");
-                  searchInput.current?.focus();
-                }}
-                className="absolute end-1 top-1/2 size-8 -translate-y-1/2"
-                variant="ghost"
-                icon={<CloseCircleFilled />}
+        {!hideToolbar && (
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2.5 sm:px-4 dark:border-slate-700/70 dark:bg-slate-800/65">
+            <div className="relative min-w-0 flex-[1_1_14rem] sm:max-w-sm">
+              <SearchOutlined className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input
+                ref={searchInput}
+                type="text"
+                aria-label="جست‌وجو در همهٔ فیلدها"
+                placeholder="جست‌وجو در همهٔ فیلدها…"
+                value={searchText}
+                onChange={(event) => changeSearch(event.target.value)}
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
               />
-            )}
-          </div>
-          {showCards && sortableColumns.length > 0 && (
-            <div className="flex min-w-0 items-center gap-1">
-              <select
-                value={sortField ?? ""}
-                aria-label="مرتب‌سازی بر اساس"
-                onChange={(event) => {
-                  setSortField(event.target.value || null);
-                  setSortOrder(event.target.value ? "asc" : null);
-                  setCurrentPage(1);
-                }}
-                className="h-9 min-w-0 max-w-40 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              >
-                <option value="">مرتب‌سازی</option>
-                {sortableColumns.map((column) => (
-                  <option key={column.key} value={column.dataIndex}>
-                    {column.title}
-                  </option>
-                ))}
-              </select>
-              {sortField && (
+              {searchText && (
                 <GreenhouseButton
+                  aria-label="پاک کردن جست‌وجو"
                   onClick={() => {
-                    setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-                    setCurrentPage(1);
+                    changeSearch("");
+                    searchInput.current?.focus();
                   }}
-                  aria-label={
-                    sortOrder === "asc" ? "مرتب‌سازی نزولی" : "مرتب‌سازی صعودی"
-                  }
-                  variant="soft"
-                  icon={
-                    sortOrder === "asc" ? (
-                      <SortAscendingOutlined />
-                    ) : (
-                      <SortDescendingOutlined />
-                    )
-                  }
+                  className="absolute end-1 top-1/2 size-8 -translate-y-1/2"
+                  variant="ghost"
+                  icon={<CloseCircleFilled />}
                 />
               )}
             </div>
-          )}
-          {hasSearch && !loading && (
-            <span
-              role="status"
-              className="text-xs text-slate-500 dark:text-slate-400"
-            >
-              {persianNumber.format(processedData.length)} نتیجه
-            </span>
-          )}
-        </div>
+            {showCards && sortableColumns.length > 0 && (
+              <div className="flex min-w-0 items-center gap-1">
+                <select
+                  value={sortField ?? ""}
+                  aria-label="مرتب‌سازی بر اساس"
+                  onChange={(event) => {
+                    setSortField(event.target.value || null);
+                    setSortOrder(event.target.value ? "asc" : null);
+                    setCurrentPage(1);
+                  }}
+                  className="h-9 min-w-0 max-w-40 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <option value="">مرتب‌سازی</option>
+                  {sortableColumns.map((column) => (
+                    <option key={column.key} value={column.dataIndex}>
+                      {column.title}
+                    </option>
+                  ))}
+                </select>
+                {sortField && (
+                  <GreenhouseButton
+                    onClick={() => {
+                      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                      setCurrentPage(1);
+                    }}
+                    aria-label={
+                      sortOrder === "asc"
+                        ? "مرتب‌سازی نزولی"
+                        : "مرتب‌سازی صعودی"
+                    }
+                    variant="soft"
+                    icon={
+                      sortOrder === "asc" ? (
+                        <SortAscendingOutlined />
+                      ) : (
+                        <SortDescendingOutlined />
+                      )
+                    }
+                  />
+                )}
+              </div>
+            )}
+            {hasSearch && !loading && (
+              <span
+                role="status"
+                className="text-xs text-slate-500 dark:text-slate-400"
+              >
+                {persianNumber.format(processedData.length)} نتیجه
+              </span>
+            )}
+          </div>
+        )}
 
         <div className="min-w-0 p-2.5 sm:p-3" aria-busy={loading}>
           {loading ? (

@@ -17,7 +17,8 @@ export function useReader(
   }, [onRead]);
   useEffect(() => {
     let cancelled = false,
-      retry: ReturnType<typeof setTimeout>;
+      retry: ReturnType<typeof setTimeout>,
+      renewal: ReturnType<typeof setInterval>;
     setState(initial);
     setScanning(false);
     setIssue("");
@@ -25,12 +26,23 @@ export function useReader(
     if (!station) return;
     async function connect() {
       try {
-        const ticket = await scanTicket(station);
+        const { ticket, url } = await scanTicket(station);
         if (cancelled) return;
-        const ws = new WebSocket("wss://" + location.host + "/ws/rfid");
+        const ws = new WebSocket(url ?? "wss://" + location.host + "/ws/rfid");
         socket.current = ws;
         ws.onopen = () => {
           if (cancelled) return;
+          renewal = setInterval(async () => {
+            try {
+              const next = await scanTicket(station);
+              if (ws.readyState === 1)
+                ws.send(
+                  JSON.stringify({ type: "refresh", ticket: next.ticket }),
+                );
+            } catch {
+              ws.close();
+            }
+          }, 30000);
           setIssue("");
           ws.send(JSON.stringify({ type: "browser", ticket }));
         };
@@ -62,6 +74,7 @@ export function useReader(
           }
         };
         ws.onclose = () => {
+          clearInterval(renewal);
           if (cancelled) return;
           active.current = "";
           setState(initial);
@@ -72,7 +85,7 @@ export function useReader(
       } catch {
         if (!cancelled) {
           setIssue("اتصال ایستگاه برقرار نشد.");
-          retry = setTimeout(connect, 5000);
+          // Reopening the form rechecks a rejected session or station.
         }
       }
     }
@@ -80,6 +93,7 @@ export function useReader(
     return () => {
       cancelled = true;
       clearTimeout(retry);
+      clearInterval(renewal);
       socket.current?.close();
       socket.current = null;
     };
