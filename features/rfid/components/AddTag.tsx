@@ -31,7 +31,6 @@ export default function AddTag({
   refresh: () => Promise<void>;
 }) {
   const inputRef = useRef<InputRef>(null);
-  const focusedOnce = useRef(false);
   const [kind, setKind] = useState<string>(record?.kind ?? types[0]);
   const [status, setStatus] = useState<string>(record?.status ?? statuses[0]);
   const [code, setCode] = useState(record?.code ?? "");
@@ -137,18 +136,15 @@ export default function AddTag({
               spellCheck={false}
               value={code}
               disabled={locked}
-              onFocus={(event) => {
-                if (focusedOnce.current) return;
-                focusedOnce.current = true;
-                if (record) event.currentTarget.select();
-              }}
+              onFocus={(event) => event.currentTarget.select()}
               onChange={(event) => {
                 setCode(toLatinDigits(event.target.value).toUpperCase());
                 setError("");
               }}
               onPressEnter={(event) => {
-                // Keyboard-wedge readers can append Enter; saving is a separate action.
+                // Select the completed read so the next read replaces it.
                 event.preventDefault();
+                event.currentTarget.select();
               }}
             />
           </FormItem>
