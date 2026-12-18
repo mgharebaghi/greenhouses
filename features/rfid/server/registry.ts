@@ -11,7 +11,14 @@ import {
 } from "@/shared/table/data";
 import { rows } from "./list";
 import { tagInput, types } from "../domain/tag";
-import { stations, ticket, scanTime, gatewayUrl } from "./access";
+import {
+  stations,
+  ticket,
+  scanTime,
+  gatewayUrl,
+  directoryTicket,
+  isWindowsStation,
+} from "./access";
 export async function registry(
   page = 1,
   query = "",
@@ -93,9 +100,16 @@ export async function tagExists(code: string, tagId?: number) {
 }
 export async function scanTicket(station: string) {
   const { id } = await requireSession();
-  if (!stations(id).includes(station)) throw Error("ایستگاه مجاز نیست");
+  // The gateway also verifies ownership of dynamically paired stations.
+  if (!isWindowsStation(station) && !stations(id).includes(station))
+    throw Error("ایستگاه مجاز نیست");
   return { ticket: ticket(id, station), url: gatewayUrl() };
 }
+export async function stationDirectoryTicket() {
+  const { id, username } = await requireSession();
+  return { ticket: directoryTicket(id, username ?? ""), url: gatewayUrl() };
+}
+
 export async function registerTag(input: unknown) {
   return saveTag(input);
 }
