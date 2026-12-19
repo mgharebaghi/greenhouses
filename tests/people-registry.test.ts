@@ -35,6 +35,7 @@ test("all operational reads use only the unified registry, including public QR a
       Tbl_SeedPlanting: 0,
       Tbl_StartSeedlingCycle: 0,
       Tbl_GraftingOperation: 0,
+      Tbl_OrderTrayRFID: 0,
     },
   };
   function rows(values: unknown[]) {

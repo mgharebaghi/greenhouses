@@ -146,7 +146,12 @@ test("RFID does not report success if verification after insert detects two rows
 
 test("direct RFID reads stamp server time without changing ordinary edits", async () => {
   const updates: Record<string, unknown>[] = [];
+  let attached = false;
   const tx = {
+    tbl_OrderTrayRFID: {
+      fields: { AssignedAt: "AssignedAt" },
+      findFirst: async () => (attached ? { ID: 2 } : null),
+    },
     tbl_RFIDs: {
       findFirst: async () => null,
       findUniqueOrThrow: async () => ({
@@ -196,5 +201,10 @@ test("direct RFID reads stamp server time without changing ordinary edits", asyn
     (await api.updateTag(1, { ...input, LastScannedAt: new Date(0) })).status,
     "error",
   );
+  assert.equal(updates.length, 3);
+  attached = true;
+  const blocked = await api.updateTag(1, { ...input, code: "00CD" });
+  assert.equal(blocked.status, "error");
+  assert.match(blocked.message, /تخصیص فعال/);
   assert.equal(updates.length, 3);
 });

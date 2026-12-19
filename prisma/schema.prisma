@@ -204,6 +204,7 @@ model Tbl_Orders {
   Tbl_SeedPackage_Tbl_Orders_ScionIDToTbl_SeedPackage                  Tbl_SeedPackage?         @relation("Tbl_Orders_ScionIDToTbl_SeedPackage", fields: [ScionID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage")
   Tbl_SeedPackage_Tbl_Orders_RootstockIDToTbl_SeedPackage              Tbl_SeedPackage?         @relation("Tbl_Orders_RootstockIDToTbl_SeedPackage", fields: [RootstockID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_SeedPackage1")
   Tbl_suppliers                                                        Tbl_Suppliers?           @relation(fields: [SupplierID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Orders_Tbl_suppliers")
+  Tbl_OrderTrayRFID                                                    Tbl_OrderTrayRFID[]
   Tbl_SeedPlanting                                                     Tbl_SeedPlanting[]
   Tbl_StartSeedlingCycle                                               Tbl_StartSeedlingCycle[]
 }
@@ -328,22 +329,25 @@ model Tbl_OrderDocuments {
 }
 
 model Tbl_OrderTrayRFID {
-  ID           Int       @id(map: "PK_OrderTrayRFID") @default(autoincrement())
-  OrderId      Int?
-  RFIDId       Int?
-  TrayNo       Int?
-  AssignedAt   DateTime?
-  UnassignedAt DateTime?
-  Status       String?   @db.NVarChar(30)
+  ID            Int         @id(map: "PK_OrderTrayRFID") @default(autoincrement())
+  OrderId       Int?
+  RFID_Id       Int?
+  TrayNo        Int?
+  AssignedAt    DateTime?
+  UnassignedAt  DateTime?
+  Status        String?     @db.NVarChar(30)
+  Tbl_Orders    Tbl_Orders? @relation(fields: [OrderId], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_Orders")
+  Tbl_RFID_Tags Tbl_RFIDs?  @relation(fields: [RFID_Id], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_RFID_Tags")
 }
 
 model Tbl_RFIDs {
-  ID            Int       @id(map: "PK_RFIDs") @default(autoincrement())
-  RFIDTagCode   String?   @db.NVarChar(100)
-  RFIDType      String?   @db.NVarChar(50)
-  Status        String?   @db.NVarChar(30)
-  DateAdded     DateTime? @db.DateTime
-  LastScannedAt DateTime? @db.DateTime
+  ID                Int                 @id(map: "PK_RFIDs") @default(autoincrement())
+  RFIDTagCode       String?             @db.NVarChar(100)
+  RFIDType          String?             @db.NVarChar(50)
+  Status            String?             @db.NVarChar(30)
+  DateAdded         DateTime?           @db.DateTime
+  LastScannedAt     DateTime?           @db.DateTime
+  Tbl_OrderTrayRFID Tbl_OrderTrayRFID[]
 
   @@map("Tbl_RFID_Tags")
 }

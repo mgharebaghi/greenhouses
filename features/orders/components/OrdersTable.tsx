@@ -15,18 +15,20 @@ import Table, { detailsColumn } from "@/shared/components/Table";
 import TableActions from "@/shared/components/TableActions";
 import OrdersFormModal from "./OrdersFormModal";
 import { deleteOrder } from "@/features/orders/actions";
-import { QrcodeOutlined } from "@ant-design/icons";
+import { QrcodeOutlined, TagOutlined } from "@ant-design/icons";
 import { Tooltip } from "antd";
 import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { useState } from "react";
 import OrdersDetailModal from "./OrdersDetailModal";
 import OrdersQRModal from "./OrdersQRModal";
+import OrderRfidModal from "./OrderRfidModal";
+
+type GridOrder = OrderDetails & { rfidCount?: number };
 
 interface OrdersTableProps {
-  data: OrderDetails[];
+  data: GridOrder[];
   loading: boolean;
   setLoading: (loading: boolean) => void;
-  setData: (data: OrderDetails[]) => void;
   refreshData: RefreshFormList;
 }
 
@@ -49,6 +51,7 @@ export default function OrdersTable({
     open: boolean;
     data: OrderDetails | null;
   }>({ open: false, data: null });
+  const [rfidOrder, setRfidOrder] = useState<GridOrder | null>(null);
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const [detailRevision, setDetailRevision] = useState(0);
   const selectedDetail =
@@ -89,6 +92,24 @@ export default function OrdersTable({
             icon={<QrcodeOutlined />}
             onClick={() => setQrModal({ open: true, data: record })}
           />
+        </Tooltip>
+      ),
+    },
+    {
+      title: "RFID",
+      key: "rfid",
+      width: 90,
+      align: "center" as const,
+      render: (_: unknown, record: GridOrder) => (
+        <Tooltip title="مدیریت تگ‌های RFID سفارش" trigger={["hover", "focus"]}>
+          <GreenhouseButton
+            variant="secondary"
+            icon={<TagOutlined />}
+            aria-label={`مدیریت تگ‌های RFID سفارش ${record.OrderCode ?? record.ID}`}
+            onClick={() => setRfidOrder(record)}
+          >
+            {(record.rfidCount ?? 0).toLocaleString("fa-IR")}
+          </GreenhouseButton>
         </Tooltip>
       ),
     },
@@ -182,6 +203,15 @@ export default function OrdersTable({
         setOpen={(open: boolean) => setQrModal((prev) => ({ ...prev, open }))}
         data={qrModal.data}
       />
+
+      {rfidOrder && (
+        <OrderRfidModal
+          key={rfidOrder.ID}
+          order={rfidOrder}
+          onClose={() => setRfidOrder(null)}
+          onSaved={refreshAfterSave}
+        />
+      )}
 
       <OrdersDetailModal
         open={selectedDetail !== null}

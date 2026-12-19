@@ -4,6 +4,7 @@ import { actionError, readError } from "@/server/actions/errors";
 import { prisma } from "@/server/db/prisma";
 import type { Prisma } from "@/app/generated/prisma";
 import { serializableTransaction } from "@/server/db/transaction";
+import { hasUnresolvedTagHistory } from "@/features/orders/server/rfid-policy";
 import {
   normalizeSearch,
   visiblePage,
@@ -125,10 +126,22 @@ export async function deleteTag(tagId: number) {
     await requireSession();
     if (!validTagId(tagId))
       return { status: "error" as const, message: "شناسه تگ معتبر نیست." };
-    await prisma.tbl_RFIDs.delete({
-      where: { ID: tagId },
-      select: { ID: true },
+    const deleted = await serializableTransaction(async (tx) => {
+      if (
+        await tx.tbl_OrderTrayRFID.findFirst({
+          where: { RFID_Id: tagId },
+          select: { ID: true },
+        })
+      )
+        return false;
+      await tx.tbl_RFIDs.delete({ where: { ID: tagId }, select: { ID: true } });
+      return true;
     });
+    if (!deleted)
+      return {
+        status: "error" as const,
+        message: "این تگ سابقهٔ تخصیص به سفارش دارد و قابل حذف نیست.",
+      };
     return { status: "ok" as const, message: "تگ حذف شد." };
   } catch (e) {
     return actionError(e);
@@ -146,6 +159,14 @@ async function updateExistingTag(
     where,
     select: { RFIDTagCode: true, RFIDType: true },
   });
+  if (
+    previous.RFIDTagCode !== data.RFIDTagCode &&
+    (await tx.tbl_OrderTrayRFID.findFirst({
+      where: { RFID_Id: tagId, ...hasUnresolvedTagHistory(tx) },
+      select: { ID: true },
+    }))
+  )
+    return null;
   const sameTag =
     previous.RFIDTagCode?.toUpperCase() === data.RFIDTagCode &&
     previous.RFIDType === data.RFIDType;
@@ -199,6 +220,7 @@ async function saveTag(input: unknown, tagId?: number) {
               select: { ID: true },
             })
           : await updateExistingTag(tx, tagId, data, last);
+      if (!saved) return null;
       const matches = await tx.tbl_RFIDs.findMany({
         where: { RFIDTagCode: code },
         select: { ID: true },
@@ -210,6 +232,12 @@ async function saveTag(input: unknown, tagId?: number) {
         });
       return true;
     });
+    if (success === null)
+      return {
+        status: "error" as const,
+        message:
+          "برای تغییر EPC ابتدا تخصیص فعال تگ را آزاد کنید. سوابق ناسازگار هم باید ابتدا بررسی شوند.",
+      };
     if (!success) return duplicate;
 
     return {

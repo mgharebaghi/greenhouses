@@ -25,6 +25,12 @@ export function createServerLoader(
       });
   const stubs: Record<string, unknown> = {
     "server-only": {},
+    "@/app/generated/prisma/client": {
+      Prisma: {
+        sql: externalRequire("@prisma/client/runtime/library").sqltag,
+        join: externalRequire("@prisma/client/runtime/library").join,
+      },
+    },
     "next/cache": {
       revalidatePath: (route: string) => invalidations.push(route),
     },
