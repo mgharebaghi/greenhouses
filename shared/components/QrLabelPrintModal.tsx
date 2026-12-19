@@ -11,6 +11,7 @@ import Modal from "./ResponsiveModal";
 interface Props {
   open: boolean;
   onClose: () => void;
+  afterClose?: () => void;
   title: string;
   qrLabel: string;
   orderId: number;
@@ -28,6 +29,7 @@ interface Props {
 export default function QrLabelPrintModal({
   open,
   onClose,
+  afterClose,
   title,
   qrLabel,
   orderId,
@@ -39,7 +41,6 @@ export default function QrLabelPrintModal({
   downloadFilename,
 }: Props) {
   const previewRef = useRef<HTMLDivElement>(null);
-  if (!open) return null;
 
   function downloadQR() {
     const canvas = previewRef.current?.querySelector("canvas");
@@ -54,6 +55,8 @@ export default function QrLabelPrintModal({
     <Modal
       open={open}
       onCancel={onClose}
+      afterClose={afterClose}
+      destroyOnHidden
       footer={null}
       closeIcon={
         <CloseOutlined className="text-slate-400 transition-colors hover:text-red-500" />

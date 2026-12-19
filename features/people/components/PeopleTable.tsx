@@ -178,7 +178,9 @@ export default function PeopleTable(props: PeopleTableProps) {
 
       <PersonDetailModal
         open={detailModal?.open || false}
-        onClose={() => setDetailModal({ open: false, data: null })}
+        onClose={() =>
+          setDetailModal((prev) => prev && { ...prev, open: false })
+        }
         data={detailModal?.data}
       />
     </div>

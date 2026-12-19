@@ -15,11 +15,15 @@ import {
 } from "./GraftingWorkerCards";
 
 export default function GraftingWorkerSelectionModal({
+  open,
+  afterClose,
   workers,
   initialIds,
   onConfirm,
   onClose,
 }: {
+  open: boolean;
+  afterClose: () => void;
   workers: readonly WorkerSelectionOption[];
   initialIds: readonly number[];
   onConfirm: (ids: number[]) => void;
@@ -36,8 +40,9 @@ export default function GraftingWorkerSelectionModal({
 
   return (
     <DetailModal
-      open
+      open={open}
       onClose={onClose}
+      afterClose={afterClose}
       title="انتخاب پیوندزنان"
       icon={<TeamOutlined />}
       width={850}

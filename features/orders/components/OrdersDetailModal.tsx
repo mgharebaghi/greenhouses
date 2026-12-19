@@ -18,6 +18,7 @@ import OrderProductionHistory from "./OrderProductionHistory";
 interface OrdersDetailModalProps {
   open: boolean;
   onClose: () => void;
+  afterClose: () => void;
   data: OrderDetails | null;
   revision: number;
 }
@@ -25,6 +26,7 @@ interface OrdersDetailModalProps {
 export default function OrdersDetailModal({
   open,
   onClose,
+  afterClose,
   data,
   revision,
 }: OrdersDetailModalProps) {
@@ -59,6 +61,7 @@ export default function OrdersDetailModal({
     <DetailModal
       open={open}
       onClose={onClose}
+      afterClose={afterClose}
       title="جزئیات سفارش"
       icon={<ShoppingOutlined />}
       width={1080}
@@ -69,13 +72,11 @@ export default function OrdersDetailModal({
             <QRCodeCanvas value={publicOrderUrl(data.ID)} size={76} />
           </DetailIdentity>
         </div>
-        {open && (
-          <OrderDocumentList
-            key={data.ID}
-            orderId={data.ID}
-            revision={revision}
-          />
-        )}
+        <OrderDocumentList
+          key={data.ID}
+          orderId={data.ID}
+          revision={revision}
+        />
         <div className="grid min-w-0 grid-cols-1 gap-2.5 md:grid-cols-2 lg:min-h-[32.25rem] lg:auto-rows-fr">
           {/* اطلاعات سفارش */}
           <div className="grid md:col-span-2">
@@ -141,13 +142,11 @@ export default function OrdersDetailModal({
           />
         </div>
         <div className="min-w-0 lg:relative">
-          {open && (
-            <OrderProductionHistory
-              key={data.ID}
-              orderId={data.ID}
-              className="lg:absolute lg:inset-0"
-            />
-          )}
+          <OrderProductionHistory
+            key={data.ID}
+            orderId={data.ID}
+            className="lg:absolute lg:inset-0"
+          />
         </div>
       </div>
     </DetailModal>

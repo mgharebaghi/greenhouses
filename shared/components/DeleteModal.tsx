@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 export type DeleteModalProps = {
   open: boolean;
   onClose: () => void;
+  afterClose?: () => void;
   id?: number;
   name?: string;
   onDelete?: (id: number) => void | Promise<void>;
@@ -18,6 +19,7 @@ export type DeleteModalProps = {
 export default function DeleteModal({
   open,
   onClose,
+  afterClose,
   id,
   name,
   onDelete,
@@ -47,6 +49,7 @@ export default function DeleteModal({
     <Modal
       open={open}
       onCancel={onClose}
+      afterClose={afterClose}
       footer={null}
       centered
       closeIcon={null}

@@ -185,7 +185,7 @@ export default function GrowthStagesTable(props: GrowthStagesTableProps) {
 
       <GrowthStageDetailModal
         open={detailModal.open}
-        onClose={() => setDetailModal({ open: false, data: null })}
+        onClose={() => setDetailModal((prev) => ({ ...prev, open: false }))}
         data={detailModal.data}
       />
 

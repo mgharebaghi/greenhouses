@@ -1,11 +1,12 @@
 "use client";
 
+import useModalSelection from "@/shared/hooks/useModalSelection";
+
 import {
   DeleteOutlined,
   PrinterOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { useState } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
 import GreenhouseButton from "@/shared/components/GreenhouseButton";
 import { FieldFeedback } from "@/shared/components/FormControls";
@@ -44,8 +45,8 @@ export default function GraftingWorkers({
     formState: { errors },
   } = useFormContext<Pick<GraftingCreateDTO, "Workers" | "OrderID">>();
   const { replace, remove } = useFieldArray({ control, name: "Workers" });
-  const [selecting, setSelecting] = useState(false);
-  const [workerLabel, setWorkerLabel] = useState<WorkerLabelData | null>(null);
+  const selection = useModalSelection<true>();
+  const workerLabel = useModalSelection<WorkerLabelData>();
   const orderId = useWatch({ control, name: "OrderID" });
   const selected = useWatch({ control, name: "Workers" }) ?? [];
   const fieldIndexes = new Map<number, number[]>();
@@ -68,7 +69,7 @@ export default function GraftingWorkers({
           icon={<TeamOutlined />}
           variant="soft"
           disabled={loading}
-          onClick={() => setSelecting(true)}
+          onClick={() => selection.show(true)}
         />
       </div>
       {ids.length ? (
@@ -92,7 +93,7 @@ export default function GraftingWorkers({
                     }
                     onClick={() => {
                       if (!orderId || !orderCode) return;
-                      setWorkerLabel({
+                      workerLabel.show({
                         workerName,
                         personCode,
                         orderCode,
@@ -126,25 +127,28 @@ export default function GraftingWorkers({
           هنوز هیچ پیوندزنی انتخاب نشده است.
         </p>
       )}
-      {selecting && (
+      {selection.value && (
         <GraftingWorkerSelectionModal
+          open={selection.open}
+          afterClose={selection.afterClose}
           workers={[...options.values()]}
           initialIds={ids}
-          onClose={() => setSelecting(false)}
+          onClose={selection.close}
           onConfirm={(chosen) => {
             const workers = distinctWorkerIds(chosen)
               .filter((id) => options.has(id) || fieldIndexes.has(id))
               .map((PersonID) => ({ PersonID }));
             replace(workers);
             void trigger("Workers");
-            setSelecting(false);
+            selection.close();
           }}
         />
       )}
       <WorkerQRModal
-        open={workerLabel !== null}
-        onClose={() => setWorkerLabel(null)}
-        workerData={workerLabel}
+        open={workerLabel.open}
+        onClose={workerLabel.close}
+        afterClose={workerLabel.afterClose}
+        workerData={workerLabel.value}
       />
     </div>
   );

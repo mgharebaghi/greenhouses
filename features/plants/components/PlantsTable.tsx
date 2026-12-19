@@ -1,5 +1,7 @@
 "use client";
 
+import useModalSelection from "@/shared/hooks/useModalSelection";
+
 import { ActionFailure, runDeletion } from "@/shared/forms/delete-record";
 
 import { csvRows } from "@/shared/exports/csv";
@@ -26,7 +28,8 @@ type PlantsTableProps = {
 };
 
 export default function PlantsTable(props: PlantsTableProps) {
-  const [details, setDetails] = useState<PlantRecord | null>(null);
+  const detail = useModalSelection<PlantRecord>();
+  const details = detail.value;
   const [formModal, setFormModal] = useState<{
     open: boolean;
     record: PlantRecord | null;
@@ -39,7 +42,7 @@ export default function PlantsTable(props: PlantsTableProps) {
   const [deleteModalMsg] = useState("");
   const [deleteModalLoading, setDeleteModalLoading] = useState(false);
   const columns = [
-    detailsColumn<PlantRecord>(setDetails),
+    detailsColumn<PlantRecord>(detail.show),
     {
       title: "نام رایج",
       dataIndex: "CommonName",
@@ -146,8 +149,9 @@ export default function PlantsTable(props: PlantsTableProps) {
 
       {details && (
         <DetailModal
-          open
-          onClose={() => setDetails(null)}
+          open={detail.open}
+          onClose={detail.close}
+          afterClose={detail.afterClose}
           title={details.CommonName || "جزئیات گیاه"}
           icon={<FileTextOutlined />}
         >

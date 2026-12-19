@@ -23,10 +23,14 @@ const epcPattern = /^(?:[A-F0-9]{2}){1,50}$/;
 
 export default function AddTag({
   record,
+  open,
+  afterClose,
   close,
   refresh,
 }: {
   record?: TagRow;
+  open: boolean;
+  afterClose: () => void;
   close: () => void;
   refresh: () => Promise<void>;
 }) {
@@ -43,7 +47,7 @@ export default function AddTag({
   const recordId = record?.ID;
 
   useEffect(() => {
-    if (!valid) return;
+    if (!open || !valid) return;
     let current = true;
     const timer = setTimeout(() => {
       void tagExists(epc, recordId)
@@ -58,7 +62,7 @@ export default function AddTag({
       current = false;
       clearTimeout(timer);
     };
-  }, [epc, valid, recordId]);
+  }, [open, epc, valid, recordId]);
 
   const repeated = !!duplicate && duplicate === epc;
   const invalid = !!epc && !valid;
@@ -90,7 +94,8 @@ export default function AddTag({
 
   return (
     <FormModal
-      open
+      open={open}
+      afterClose={afterClose}
       description="تگ را بگیرید تا کد در کادر وارد شود، یا کد را دستی وارد کنید."
       heading={record ? "ویرایش تگ RFID" : "افزودن تگ RFID"}
       savedForm={saved}

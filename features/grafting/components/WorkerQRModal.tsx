@@ -14,20 +14,23 @@ export interface WorkerLabelData {
 interface WorkerQRModalProps {
   open: boolean;
   onClose: () => void;
+  afterClose?: () => void;
   workerData: WorkerLabelData | null;
 }
 
 export default function WorkerQRModal({
   open,
   onClose,
+  afterClose,
   workerData,
 }: WorkerQRModalProps) {
-  if (!open || !workerData) return null;
+  if (!workerData) return null;
 
   return (
     <QrLabelPrintModal
       open={open}
       onClose={onClose}
+      afterClose={afterClose}
       title="چاپ برچسب پیوندزن"
       qrLabel="کد QR پیوندزن"
       orderId={workerData.orderID}
