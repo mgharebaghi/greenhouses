@@ -12,16 +12,28 @@ export async function deleteOrder(id: number) {
     parseInput(recordIdSchema, id);
     const deleted = await serializableTransaction(async (tx) => {
       if (
+        await tx.tbl_OrderTrayRFID.findFirst({
+          where: { OrderId: id },
+          select: { ID: true },
+        })
+      )
+        return "history";
+      if (
         await tx.tbl_OrderDocuments.findFirst({
           where: { OrderID: id },
           select: { ID: true },
         })
       )
-        return false;
+        return "documents";
       await tx.tbl_Orders.delete({ where: { ID: id }, select: { ID: true } });
-      return true;
+      return "deleted";
     });
-    if (!deleted)
+    if (deleted === "history")
+      return {
+        status: "error",
+        message: "این سفارش سابقهٔ تخصیص تگ RFID دارد و قابل حذف نیست.",
+      };
+    if (deleted === "documents")
       return {
         status: "error",
         message:

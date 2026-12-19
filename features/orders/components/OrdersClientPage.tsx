@@ -10,7 +10,6 @@ export default function OrdersClientPage() {
     data,
     loading,
     setLoading,
-    setData,
     error,
     refresh: fetchData,
   } = useRemoteList(getAllOrders);
@@ -22,7 +21,6 @@ export default function OrdersClientPage() {
         data={data}
         loading={loading}
         setLoading={setLoading}
-        setData={setData}
         refreshData={fetchData}
       />
     </div>

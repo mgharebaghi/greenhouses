@@ -66,12 +66,16 @@ function filterSuggestions(query: string, option?: { value: string }) {
 
 export default function TrayTypeFormModal({
   record,
+  open,
+  afterClose,
   suggestions,
   onClose,
   refresh,
   setTableLoading,
 }: {
   record: TrayTypeRecord | null;
+  open: boolean;
+  afterClose: () => void;
   suggestions: TrayTypeSuggestions;
   onClose: () => void;
   refresh: () => Promise<void>;
@@ -135,7 +139,8 @@ export default function TrayTypeFormModal({
 
   return (
     <Modal
-      open
+      open={open}
+      afterClose={afterClose}
       onClose={onClose}
       busy={busy}
       savedForm={savedForm}

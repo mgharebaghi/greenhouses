@@ -153,7 +153,8 @@ export default function SeedPlantingTable({
               open: true,
               id: record.ID,
               name: `کشت سفارش ${orderCustomerLabel(record.order?.OrderCode, record.order?.customerName)}`,
-              onClose: () => setDeleteModal(null),
+              onClose: () =>
+                setDeleteModal((prev) => prev && { ...prev, open: false }),
               onDelete: handleDelete,
             })
           }
@@ -171,7 +172,7 @@ export default function SeedPlantingTable({
         if (res.status !== "ok") throw new ActionFailure(res.message);
         {
           await refreshData();
-          setDeleteModal(null);
+          setDeleteModal((prev) => prev && { ...prev, open: false });
         }
         setMainLoading(false);
       },
@@ -232,7 +233,7 @@ export default function SeedPlantingTable({
 
       {deleteModal && <DeleteModal {...deleteModal} deleteLoading={loading} />}
 
-      {viewModal && viewRecord && (
+      {viewRecord && (
         <DetailModal
           open={viewModal}
           onClose={() => setViewModal(false)}

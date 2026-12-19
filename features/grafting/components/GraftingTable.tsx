@@ -1,5 +1,7 @@
 "use client";
 
+import useModalSelection from "@/shared/hooks/useModalSelection";
+
 import OrderCustomerIdentity, {
   orderCustomerLabel,
 } from "@/shared/components/OrderCustomerIdentity";
@@ -50,8 +52,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
   const [detailRecord, setDetailRecord] =
     useState<GraftingOperationWithDetails | null>(null);
 
-  const [workerListRecord, setWorkerListRecord] =
-    useState<GraftingOperationWithDetails | null>(null);
+  const workerList = useModalSelection<GraftingOperationWithDetails>();
 
   // Delete Modal State
   const [deleteModalOpen, setDeleteModalOpen] =
@@ -153,7 +154,7 @@ export default function GraftingTable({ initialData, formData }: Props) {
           type="button"
           aria-label={`مشاهدهٔ ${record.workers.length.toLocaleString("fa-IR")} پیوندزن${record.order?.OrderCode ? ` سفارش ${record.order.OrderCode}` : ""}`}
           aria-haspopup="dialog"
-          onClick={() => setWorkerListRecord(record)}
+          onClick={() => workerList.show(record)}
           className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 font-mono text-indigo-700 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-200 dark:hover:bg-indigo-900 cursor-pointer"
         >
           {record.workers.length.toLocaleString("fa-IR")}
@@ -235,10 +236,12 @@ export default function GraftingTable({ initialData, formData }: Props) {
         record={detailRecord}
       />
 
-      {workerListRecord && (
+      {workerList.value && (
         <GraftingWorkerListModal
-          record={workerListRecord}
-          onClose={() => setWorkerListRecord(null)}
+          record={workerList.value}
+          open={workerList.open}
+          onClose={workerList.close}
+          afterClose={workerList.afterClose}
         />
       )}
 

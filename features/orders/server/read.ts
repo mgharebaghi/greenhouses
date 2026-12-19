@@ -12,6 +12,7 @@ import { personNameSelect } from "@/features/people/server/registry";
 import { prisma } from "@/server/db/prisma";
 import type { ProductionOrderOption } from "../types/options";
 import { queryOrderProductionHistory } from "./production-history";
+import { activeOrderTag } from "./rfid-policy";
 
 const orderOptionPackage = {
   select: {
@@ -88,12 +89,18 @@ export async function getAllOrders() {
   try {
     await requireSession();
     const orders = await prisma.tbl_Orders.findMany({
-      select: orderSelection,
+      select: {
+        ...orderSelection,
+        _count: { select: { Tbl_OrderTrayRFID: { where: activeOrderTag } } },
+      },
       orderBy: {
         ID: "desc",
       },
     });
-    return orders.map(serializeOrder);
+    return orders.map(({ _count, ...order }) => ({
+      ...serializeOrder(order),
+      rfidCount: _count.Tbl_OrderTrayRFID,
+    }));
   } catch (error) {
     throw readError(error);
   }

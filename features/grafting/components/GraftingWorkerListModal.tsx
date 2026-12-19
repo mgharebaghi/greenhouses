@@ -1,5 +1,7 @@
 "use client";
 
+import useModalSelection from "@/shared/hooks/useModalSelection";
+
 import { PrinterOutlined, TeamOutlined } from "@ant-design/icons";
 import { useState } from "react";
 import { orderCustomerLabel } from "@/shared/components/OrderCustomerIdentity";
@@ -16,11 +18,18 @@ import WorkerQRModal, { type WorkerLabelData } from "./WorkerQRModal";
 
 interface Props {
   record: GraftingOperationWithDetails;
+  open: boolean;
   onClose: () => void;
+  afterClose: () => void;
 }
 
-export default function GraftingWorkerListModal({ record, onClose }: Props) {
-  const [workerLabel, setWorkerLabel] = useState<WorkerLabelData | null>(null);
+export default function GraftingWorkerListModal({
+  record,
+  open,
+  onClose,
+  afterClose,
+}: Props) {
+  const workerLabel = useModalSelection<WorkerLabelData>();
   const [search, setSearch] = useState("");
   const orderId = record.order?.ID ?? record.OrderID;
   const orderCode = record.order?.OrderCode;
@@ -38,8 +47,9 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
   return (
     <>
       <DetailModal
-        open
+        open={open}
         onClose={onClose}
+        afterClose={afterClose}
         title={
           orderCode || record.orderCustomerName
             ? `پیوندزن‌های سفارش ${orderCustomerLabel(orderCode, record.orderCustomerName)}`
@@ -71,7 +81,7 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
                     disabled={!orderId || !orderCode || !personCode}
                     onClick={() => {
                       if (!orderId || !orderCode || !personCode) return;
-                      setWorkerLabel({
+                      workerLabel.show({
                         workerName,
                         personCode,
                         nationalCode: nationalCode ?? null,
@@ -94,9 +104,10 @@ export default function GraftingWorkerListModal({ record, onClose }: Props) {
         )}
       </DetailModal>
       <WorkerQRModal
-        open={workerLabel !== null}
-        workerData={workerLabel}
-        onClose={() => setWorkerLabel(null)}
+        open={workerLabel.open}
+        workerData={workerLabel.value}
+        onClose={workerLabel.close}
+        afterClose={workerLabel.afterClose}
       />
     </>
   );

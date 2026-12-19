@@ -1,4 +1,6 @@
 "use client";
+
+import useModalSelection from "@/shared/hooks/useModalSelection";
 import { useState, useRef, useEffect } from "react";
 import { Row, Col } from "antd";
 import { TagsOutlined } from "@ant-design/icons";
@@ -56,12 +58,13 @@ const columns: Column<TagRow>[] = fields.map(([key, title]) => ({
 type Data = Awaited<ReturnType<typeof registry>>;
 export default function Registry(initial: Data) {
   const [data, setData] = useState(initial),
-    [form, setForm] = useState<{ record?: TagRow } | null>(null),
-    [deleting, setDeleting] = useState<TagRow | null>(null),
     [loading, setLoading] = useState(false),
-    [detail, setDetail] = useState<TagRow | null>(null),
     [error, setError] = useState(""),
     [exporting, setExporting] = useState(false);
+  const form = useModalSelection<{ record?: TagRow }>();
+  const deleting = useModalSelection<TagRow>();
+  const detail = useModalSelection<TagRow>();
+  const detailRecord = detail.value;
   const query = useRef<TableQuery>({
     page: initial.page,
     pageSize: initial.pageSize,
@@ -116,7 +119,7 @@ export default function Registry(initial: Data) {
       async () => {
         const result = await deleteTag(id);
         if (result.status === "error") throw new ActionFailure(result.message);
-        setDeleting(null);
+        deleting.close();
         await refresh().catch(() => {});
       },
       () => {},
@@ -127,8 +130,8 @@ export default function Registry(initial: Data) {
     title: "عملیات",
     render: (_, row) => (
       <TableActions
-        onEdit={() => setForm({ record: row })}
-        onDelete={() => setDeleting(row)}
+        onEdit={() => form.show({ record: row })}
+        onDelete={() => deleting.show(row)}
       />
     ),
   };
@@ -162,14 +165,18 @@ export default function Registry(initial: Data) {
           <InsertionRow
             total={data.total}
             text="تگ RFID"
-            insertOnclick={() => setForm({})}
+            insertOnclick={() => form.show({})}
             csvOnclick={() => void csv()}
             msg={exporting ? "در حال دریافت همه تگ‌ها…" : undefined}
           />
           {error && <p role="alert">{error}</p>}
           <TablePanel>
             <Table
-              columns={[detailsColumn<TagRow>(setDetail), ...columns, actions]}
+              columns={[
+                detailsColumn<TagRow>(detail.show),
+                ...columns,
+                actions,
+              ]}
               dataSource={data.rows}
               rowKey="ID"
               loading={loading}
@@ -184,38 +191,42 @@ export default function Registry(initial: Data) {
           </TablePanel>
         </Col>
       </Row>
-      {detail && (
+      {detailRecord && (
         <DetailModal
-          open
+          open={detail.open}
+          afterClose={detail.afterClose}
           title="جزئیات تگ RFID"
           icon={<TagsOutlined />}
-          onClose={() => setDetail(null)}
+          onClose={detail.close}
         >
           <InfoCard
             title="مشخصات تگ"
             icon={<TagsOutlined />}
             items={fields.map(([key, label]) => ({
               label,
-              value: display(key, detail),
+              value: display(key, detailRecord),
               span: key === "code",
             }))}
           />
         </DetailModal>
       )}
-      {deleting && (
+      {deleting.value && (
         <DeleteModal
-          open
-          id={deleting.ID}
-          name={deleting.code || "تگ RFID"}
+          open={deleting.open}
+          afterClose={deleting.afterClose}
+          id={deleting.value.ID}
+          name={deleting.value.code || "تگ RFID"}
           description="با تأیید، این تگ از فهرست حذف می‌شود."
-          onClose={() => setDeleting(null)}
+          onClose={deleting.close}
           onDelete={confirmDelete}
         />
       )}
-      {form && (
+      {form.value && (
         <AddTag
-          record={form.record}
-          close={() => setForm(null)}
+          open={form.open}
+          afterClose={form.afterClose}
+          record={form.value.record}
+          close={form.close}
           refresh={refresh}
         />
       )}

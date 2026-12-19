@@ -57,7 +57,7 @@ export default function RecoveryRoomTable({
         setLoading(true);
         const deleted = await deleteRecoveryRoom(id);
         if (deleted.status !== "ok") throw new ActionFailure(deleted.message);
-        setDeleteModal(null);
+        setDeleteModal((prev) => prev && { ...prev, open: false });
         refreshData();
       },
       () => {
@@ -148,18 +148,14 @@ export default function RecoveryRoomTable({
         rowKey="ID"
       />
 
-      {formModal.open && (
-        <RecoveryRoomFormModal
-          open={formModal.open}
-          setOpen={(open: boolean) =>
-            setFormModal((prev) => ({ ...prev, open }))
-          }
-          data={formModal.data}
-          refreshData={refreshData}
-        />
-      )}
+      <RecoveryRoomFormModal
+        open={formModal.open}
+        setOpen={(open: boolean) => setFormModal((prev) => ({ ...prev, open }))}
+        data={formModal.data}
+        refreshData={refreshData}
+      />
 
-      {detailModal.open && (
+      {detailModal.data && (
         <RecoveryRoomDetailModal
           open={detailModal.open}
           onClose={() => setDetailModal((prev) => ({ ...prev, open: false }))}
@@ -167,10 +163,12 @@ export default function RecoveryRoomTable({
         />
       )}
 
-      {deleteModal?.open && (
+      {deleteModal && (
         <DeleteModal
           open={deleteModal.open}
-          onClose={() => setDeleteModal(null)}
+          onClose={() =>
+            setDeleteModal((prev) => prev && { ...prev, open: false })
+          }
           id={deleteModal.id}
           name={deleteModal.name}
           onDelete={handleDelete}

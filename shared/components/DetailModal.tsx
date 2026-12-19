@@ -8,6 +8,7 @@ import ModalIcon from "./ModalIcon";
 interface DetailModalProps {
   open: boolean;
   onClose: () => void;
+  afterClose?: () => void;
   title: string;
   icon?: ReactNode;
   children: ReactNode;
@@ -92,6 +93,7 @@ export function DetailIdentity({
 export default function DetailModal({
   open,
   onClose,
+  afterClose,
   title,
   icon,
   children,
@@ -116,6 +118,7 @@ export default function DetailModal({
       }
       open={open}
       onCancel={onClose}
+      afterClose={afterClose}
       footer={null}
       centered
       closable={false}

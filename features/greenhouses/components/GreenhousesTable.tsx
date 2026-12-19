@@ -117,7 +117,8 @@ export default function GreenhousesTable({
               open: true,
               id: record.ID,
               name: record.GreenhouseName || "",
-              onClose: () => setDeleteModal(null),
+              onClose: () =>
+                setDeleteModal((prev) => prev && { ...prev, open: false }),
               onDelete: handleDelete,
             })
           }
@@ -139,7 +140,7 @@ export default function GreenhousesTable({
           const newData = await getGreenhouses();
           setMainData(newData);
           setTimeout(() => {
-            setDeleteModal(null);
+            setDeleteModal((prev) => prev && { ...prev, open: false });
             setDeleteMsg("");
           }, 1000);
         }
@@ -185,7 +186,9 @@ export default function GreenhousesTable({
       {deleteModal && (
         <DeleteModal
           open={deleteModal.open}
-          onClose={() => setDeleteModal(null)}
+          onClose={() =>
+            setDeleteModal((prev) => prev && { ...prev, open: false })
+          }
           onDelete={handleDelete}
           msg={deleteMsg}
           name={deleteModal.name}
@@ -194,7 +197,7 @@ export default function GreenhousesTable({
         />
       )}
 
-      {viewModal && viewRecord && (
+      {viewRecord && (
         <DetailModal
           open={viewModal}
           onClose={() => setViewModal(false)}

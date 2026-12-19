@@ -185,7 +185,7 @@ export default function SeedWarehousingTable({
 
       <SeedWarehousingDetailModal
         open={detailModal.open}
-        onCancel={() => setDetailModal({ open: false, data: null })}
+        onCancel={() => setDetailModal((prev) => ({ ...prev, open: false }))}
         data={detailModal.data}
       />
 

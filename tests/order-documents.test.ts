@@ -275,6 +275,7 @@ test("a removal is scoped to the current order; a missing document rolls the ope
 test("an order with a document cannot be deleted implicitly", async () => {
   let deletions = 0;
   const db = {
+    tbl_OrderTrayRFID: { findFirst: async () => null },
     tbl_OrderDocuments: { findFirst: async () => ({ ID: 2 }) },
     tbl_Orders: {
       delete: async () => {
@@ -286,7 +287,9 @@ test("an order with a document cannot be deleted implicitly", async () => {
     $transaction: async (work: (tx: typeof db) => Promise<unknown>) => work(db),
   });
   const actions = load("@/features/orders/server/delete") as typeof OrderDelete;
-  assert.equal((await actions.deleteOrder(1)).status, "error");
+  const result = await actions.deleteOrder(1);
+  assert.equal(result.status, "error");
+  assert.match(result.message, /سند دارد/);
   assert.equal(deletions, 0);
 });
 

@@ -55,7 +55,7 @@ export default function OrdersQRModal({
   setOpen,
   data,
 }: OrdersQRModalProps) {
-  if (!open || !data) return null;
+  if (!data) return null;
 
   return (
     <QrLabelPrintModal

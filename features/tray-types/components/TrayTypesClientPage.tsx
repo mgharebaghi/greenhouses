@@ -1,5 +1,7 @@
 "use client";
 
+import useModalSelection from "@/shared/hooks/useModalSelection";
+
 import DeleteModal from "@/shared/components/DeleteModal";
 import InsertionRow from "@/shared/components/InsertionRow";
 import Table, { type Column } from "@/shared/components/Table";
@@ -34,9 +36,7 @@ export default function TrayTypesClientPage({
 }) {
   const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState<{ record: TrayTypeRecord | null } | null>(
-    null,
-  );
+  const form = useModalSelection<{ record: TrayTypeRecord | null }>();
   const [toDelete, setToDelete] = useState<TrayTypeRecord | null>(null);
 
   async function refresh() {
@@ -67,7 +67,7 @@ export default function TrayTypesClientPage({
       key: "actions",
       render: (_, record) => (
         <TableActions
-          onEdit={() => setForm({ record })}
+          onEdit={() => form.show({ record })}
           onDelete={() => setToDelete(record)}
         />
       ),
@@ -82,7 +82,7 @@ export default function TrayTypesClientPage({
             text="نوع سینی"
             data={data}
             btnDisabled={loading}
-            insertOnclick={() => setForm({ record: null })}
+            insertOnclick={() => form.show({ record: null })}
             csvOnclick={() => {
               const rows = csvRows(data, csvHeaders);
               download(csvConfig)(generateCsv(csvConfig)(rows));
@@ -97,11 +97,13 @@ export default function TrayTypesClientPage({
         />
       </div>
 
-      {form && (
+      {form.value && (
         <TrayTypeFormModal
-          record={form.record}
+          open={form.open}
+          afterClose={form.afterClose}
+          record={form.value.record}
           suggestions={trayTypeSuggestions(data)}
-          onClose={() => setForm(null)}
+          onClose={form.close}
           refresh={refresh}
           setTableLoading={setLoading}
         />

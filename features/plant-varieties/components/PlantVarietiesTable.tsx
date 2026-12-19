@@ -200,7 +200,7 @@ export default function PlantVarietiesTable({
       <PlantVarietyDetailModal
         open={detailModal.open}
         data={detailModal.data}
-        onClose={() => setDetailModal({ open: false, data: null })}
+        onClose={() => setDetailModal((prev) => ({ ...prev, open: false }))}
       />
     </>
   );
