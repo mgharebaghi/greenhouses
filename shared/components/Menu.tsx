@@ -25,7 +25,7 @@ import {
   HomeOutlined,
   InboxOutlined,
   LogoutOutlined,
-  MedicineBoxOutlined,
+  CarOutlined,
   RetweetOutlined,
   RightOutlined,
   RiseOutlined,
@@ -44,7 +44,7 @@ type MenuItem = {
   icon: React.ReactNode;
   title: string;
   page?: string;
-  submenu?: { title: string; page: string; icon?: React.ReactNode }[];
+  submenu?: { title: string; page?: string; icon?: React.ReactNode }[];
 };
 
 function menuLink(page: DashboardPath, icon: React.ReactNode) {
@@ -99,9 +99,18 @@ export default function DashboardMenu({
         menuLink("/dashboard/seed-planting", <ContainerOutlined />),
         menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
         menuLink("/dashboard/grafting", <ToolOutlined />),
+        { title: "گیرایی و سازگاری", icon: <RetweetOutlined /> },
+        { title: "رشد نشاء پیوندی", icon: <ToolOutlined /> },
       ],
     },
-    menuLink("/dashboard/recoveryRoom", <MedicineBoxOutlined />),
+    {
+      icon: <InboxOutlined />,
+      title: "بسته بندی و تحویل",
+      submenu: [
+        { title: "بسته بندی", icon: <InboxOutlined /> },
+        { title: "بارگیری و ارسال", icon: <CarOutlined /> },
+      ],
+    },
   ];
 
   const activeGroup = menuItems.find((item) =>
@@ -265,6 +274,27 @@ export default function DashboardMenu({
                         className="ms-7 me-2 mt-1 mb-2 space-y-0.5 rounded-e-lg border-s-2 border-emerald-300 bg-emerald-50/65 p-1.5 dark:border-emerald-700 dark:bg-emerald-950/55"
                       >
                         {item.submenu?.map((sub) => {
+                          if (!sub.page) {
+                            return (
+                              <li key={sub.title}>
+                                <span
+                                  aria-disabled="true"
+                                  className="flex min-h-9 cursor-default items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-[13px] text-slate-600 dark:text-slate-400"
+                                >
+                                  <span
+                                    aria-hidden
+                                    className="grid size-5 shrink-0 place-items-center rounded-md text-emerald-700 dark:text-emerald-300"
+                                  >
+                                    {sub.icon}
+                                  </span>
+                                  <span className="min-w-0 flex-1 break-words">
+                                    {sub.title}
+                                  </span>
+                                </span>
+                              </li>
+                            );
+                          }
+
                           const current = pathname === sub.page;
                           return (
                             <li key={sub.page}>
