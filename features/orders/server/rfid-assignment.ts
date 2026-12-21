@@ -6,6 +6,7 @@ import { statuses as tagStatuses } from "@/features/rfid/domain/tag";
 import { actionError } from "@/server/actions/errors";
 import { requireSession } from "@/server/auth/require-session";
 import { prisma } from "@/server/db/prisma";
+import { idBatches, readIdBatches } from "@/server/db/id-batches";
 import { serializableTransaction } from "@/server/db/transaction";
 import { normalizeSearch } from "@/shared/table/data";
 import {
@@ -13,7 +14,6 @@ import {
   unassigned,
   assignmentInput,
   assignmentListInput,
-  maxOrderTags,
   trayNumber,
 } from "../domain/rfid-assignment";
 import { activeOrderTag, hasUnresolvedTagHistory } from "./rfid-policy";
@@ -115,27 +115,21 @@ export async function listOrderTags(input: unknown) {
       prisma.tbl_OrderTrayRFID.findMany({
         where: { ...activeOrderTag, OrderId: orderId },
         select: activeSelection,
-        take: maxOrderTags + 1,
         orderBy: { ID: "asc" },
       }),
-      check?.length
-        ? prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
+      readIdBatches(check ?? [], (batch) =>
+        prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
             ${listing(orderId, "")}
-            SELECT id FROM tags WHERE id IN (${Prisma.join(check)}) AND ${selectable}`)
-        : [],
+            SELECT id FROM tags WHERE id IN (${Prisma.join(batch)}) AND ${selectable}`),
+      ),
     ]);
-    if (current.length > maxOrderTags)
-      return {
-        status: "error" as const,
-        message: "تعداد تگ‌های فعلی سفارش از حد مدیریت گروهی بیشتر است.",
-      };
+    const eligibleIds = new Set(eligible.map((row) => row.id));
     return {
       status: "ok" as const,
       rows: rows.slice(0, pageSize),
       hasMore: rows.length > pageSize,
       current,
-      conflicts:
-        check?.filter((id) => !eligible.some((row) => row.id === id)) ?? [],
+      conflicts: check?.filter((id) => !eligibleIds.has(id)) ?? [],
     };
   } catch (error) {
     return actionError(error, "دریافت تگ‌های سفارش انجام نشد.");
@@ -156,13 +150,8 @@ export async function selectMatchingOrderTags(input: unknown) {
       return { status: "error" as const, message: unavailable };
     const ids = await prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
       ${listing(orderId, normalizeSearch(query))}
-      SELECT TOP (${maxOrderTags + 1}) id FROM tags
+      SELECT id FROM tags
       WHERE (${filters[filter]}) AND ${selectable} ORDER BY id`);
-    if (ids.length > maxOrderTags)
-      return {
-        status: "error" as const,
-        message: "نتایج زیاد است. جست‌وجو را محدودتر کنید.",
-      };
     return { status: "ok" as const, ids: ids.map(({ id }) => id) };
   } catch (error) {
     return actionError(error, "انتخاب گروهی انجام نشد.");
@@ -176,7 +165,7 @@ export async function saveOrderTags(input: unknown) {
     if (!parsed.success)
       return {
         status: "error" as const,
-        message: "انتخاب تگ‌ها معتبر نیست یا از حد مجاز بیشتر است.",
+        message: "انتخاب تگ‌ها معتبر نیست.",
       };
     const { orderId, expected, selected } = parsed.data;
     const result = await serializableTransaction(async (tx) => {
@@ -184,7 +173,6 @@ export async function saveOrderTags(input: unknown) {
       const current = await tx.tbl_OrderTrayRFID.findMany({
         where: { ...activeOrderTag, OrderId: orderId },
         select: activeSelection,
-        take: maxOrderTags + 1,
         orderBy: { ID: "asc" },
       });
       const expectedIds = new Set(expected);
@@ -205,21 +193,21 @@ export async function saveOrderTags(input: unknown) {
           .filter(({ RFID_Id }) => RFID_Id !== null && wanted.has(RFID_Id))
           .map(({ TrayNo }) => TrayNo),
       );
-      const tags = add.length
-        ? await tx.tbl_RFIDs.findMany({
-            where: { ID: { in: add } },
-            select: { ID: true, RFIDTagCode: true, Status: true },
-          })
-        : [];
+      const tags = await readIdBatches(add, (batch) =>
+        tx.tbl_RFIDs.findMany({
+          where: { ID: { in: batch } },
+          select: { ID: true, RFIDTagCode: true, Status: true },
+        }),
+      );
       if (tags.length !== add.length) return "یکی از تگ‌ها دیگر موجود نیست.";
-      if (
-        add.length &&
-        (await tx.tbl_OrderTrayRFID.findFirst({
-          where: { RFID_Id: { in: add }, ...hasUnresolvedTagHistory(tx) },
-          select: { ID: true },
-        }))
-      )
-        return "یکی از تگ‌ها تخصیص فعال یا سابقهٔ ناسازگار دارد. فهرست را تازه کنید.";
+      for (const batch of idBatches(add))
+        if (
+          await tx.tbl_OrderTrayRFID.findFirst({
+            where: { RFID_Id: { in: batch }, ...hasUnresolvedTagHistory(tx) },
+            select: { ID: true },
+          })
+        )
+          return "یکی از تگ‌ها تخصیص فعال یا سابقهٔ ناسازگار دارد. فهرست را تازه کنید.";
       const now = new Date();
       const entries: Prisma.Tbl_OrderTrayRFIDCreateManyInput[] = [];
       for (const tag of tags) {
@@ -239,9 +227,9 @@ export async function saveOrderTags(input: unknown) {
           Status: assigned,
         });
       }
-      if (remove.length)
+      for (const batch of idBatches(remove))
         await tx.tbl_OrderTrayRFID.updateMany({
-          where: { ...activeOrderTag, ID: { in: remove }, OrderId: orderId },
+          where: { ...activeOrderTag, ID: { in: batch }, OrderId: orderId },
           data: { Status: unassigned, UnassignedAt: now },
         });
       for (let offset = 0; offset < entries.length; offset += 100)

@@ -9,7 +9,7 @@ import GreenhouseButton from "./GreenhouseButton";
 
 interface TableActionsProps {
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
   editTitle?: string;
   deleteTitle?: string;
   disabledEdit?: boolean;
@@ -69,14 +69,16 @@ export default function TableActions({
         onClick={onEdit}
         disabled={disabledEdit}
       />
-      <GreenhouseButton
-        aria-label={deleteTitle}
-        title={deleteTitle}
-        icon={<DeleteOutlined />}
-        variant="danger-soft"
-        onClick={onDelete}
-        disabled={disabledDelete}
-      />
+      {onDelete && (
+        <GreenhouseButton
+          aria-label={deleteTitle}
+          title={deleteTitle}
+          icon={<DeleteOutlined />}
+          variant="danger-soft"
+          onClick={onDelete}
+          disabled={disabledDelete}
+        />
+      )}
     </div>
   );
 }

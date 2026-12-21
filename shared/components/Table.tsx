@@ -83,9 +83,11 @@ interface TableProps<T extends object> {
     total: number;
     onChange: (query: TableQuery) => void;
     searchLabel?: string;
+    emptyMessage?: string;
     maxLength?: number;
   };
   loading?: boolean;
+  toolbar?: ReactNode;
   pagination?: PaginationConfig | false;
   scroll?: { x?: number; y?: number };
   size?: "small" | "middle" | "large";
@@ -153,6 +155,7 @@ export default function Table<T extends object>({
   rowKey,
   remote,
   loading = false,
+  toolbar,
   pagination = {},
   scroll,
   size = "middle",
@@ -288,6 +291,9 @@ export default function Table<T extends object>({
               }
               value={searchText}
               onChange={(event) => changeSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
               className="h-10 w-full rounded-lg border border-slate-200 bg-white ps-9 pe-9 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-400"
             />
             {searchText && (
@@ -345,6 +351,7 @@ export default function Table<T extends object>({
               )}
             </div>
           )}
+          {toolbar}
           {hasSearch && !loading && (
             <span
               role="status"
@@ -370,7 +377,7 @@ export default function Table<T extends object>({
               <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                 {hasSearch
                   ? "نتیجه‌ای برای جست‌وجو پیدا نشد"
-                  : "داده‌ای برای نمایش وجود ندارد"}
+                  : (remote?.emptyMessage ?? "داده‌ای برای نمایش وجود ندارد")}
               </p>
             </div>
           ) : showCards ? (

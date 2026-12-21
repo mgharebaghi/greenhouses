@@ -36,18 +36,19 @@ model Tbl_Greenhouses {
 }
 
 model Tbl_NurseryRoom {
-  ID                   Int       @id(map: "PK_Tbl_NurseryRoom") @default(autoincrement())
-  NurseryRoomCode      String?   @db.NVarChar(50)
-  NurseryRoomName      String?   @db.NVarChar(100)
-  TemperatureMin       Decimal?  @db.Decimal(5, 2)
-  TemperatureMax       Decimal?  @db.Decimal(5, 2)
-  HumidityMin          Decimal?  @db.Decimal(5, 2)
-  HumidityMax          Decimal?  @db.Decimal(5, 2)
-  LightType            String?   @db.NVarChar(50)
-  LightHoursPerDay     Decimal?  @db.Decimal(4, 1)
-  CO2Range             String?   @db.NVarChar(50)
-  StrelizationMethod   String?   @db.NVarChar(200)
-  NurseryRoomCreatedAt DateTime? @db.Date
+  ID                   Int           @id(map: "PK_Tbl_NurseryRoom") @default(autoincrement())
+  NurseryRoomCode      String?       @db.NVarChar(50)
+  NurseryRoomName      String?       @db.NVarChar(100)
+  TemperatureMin       Decimal?      @db.Decimal(5, 2)
+  TemperatureMax       Decimal?      @db.Decimal(5, 2)
+  HumidityMin          Decimal?      @db.Decimal(5, 2)
+  HumidityMax          Decimal?      @db.Decimal(5, 2)
+  LightType            String?       @db.NVarChar(50)
+  LightHoursPerDay     Decimal?      @db.Decimal(4, 1)
+  CO2Range             String?       @db.NVarChar(50)
+  StrelizationMethod   String?       @db.NVarChar(200)
+  NurseryRoomCreatedAt DateTime?     @db.Date
+  Tbl_Healing          Tbl_Healing[]
 }
 
 model Tbl_PlantGrowthStage {
@@ -329,15 +330,16 @@ model Tbl_OrderDocuments {
 }
 
 model Tbl_OrderTrayRFID {
-  ID            Int         @id(map: "PK_OrderTrayRFID") @default(autoincrement())
+  ID            Int           @id(map: "PK_OrderTrayRFID") @default(autoincrement())
   OrderId       Int?
   RFID_Id       Int?
   TrayNo        Int?
   AssignedAt    DateTime?
   UnassignedAt  DateTime?
-  Status        String?     @db.NVarChar(30)
-  Tbl_Orders    Tbl_Orders? @relation(fields: [OrderId], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_Orders")
-  Tbl_RFID_Tags Tbl_RFIDs?  @relation(fields: [RFID_Id], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_RFID_Tags")
+  Status        String?       @db.NVarChar(30)
+  Tbl_Healing   Tbl_Healing[]
+  Tbl_Orders    Tbl_Orders?   @relation(fields: [OrderId], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_Orders")
+  Tbl_RFID_Tags Tbl_RFIDs?    @relation(fields: [RFID_Id], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_OrderTrayRFID_Tbl_RFID_Tags")
 }
 
 model Tbl_RFIDs {
@@ -362,4 +364,14 @@ model Tbl_TrayTypes {
   Tbl_GraftingOperation Tbl_GraftingOperation[]
   Tbl_SeedPlanting      Tbl_SeedPlanting[]
   Tbl_People_Companies  Tbl_People_Companies?   @relation(fields: [ProducerID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_TrayTypes_Tbl_People_Companies")
+}
+
+model Tbl_Healing {
+  ID                Int                @id(map: "PK_Tbl_Healing") @default(autoincrement())
+  Tray_RFID_ID      Int?
+  NurseryRoomID     Int?
+  InputDate         DateTime?          @db.Date
+  OutputDate        DateTime?          @db.Date
+  Tbl_NurseryRoom   Tbl_NurseryRoom?   @relation(fields: [NurseryRoomID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Healing_Tbl_NurseryRoom")
+  Tbl_OrderTrayRFID Tbl_OrderTrayRFID? @relation(fields: [Tray_RFID_ID], references: [ID], onDelete: NoAction, onUpdate: NoAction, map: "FK_Tbl_Healing_Tbl_OrderTrayRFID")
 }
