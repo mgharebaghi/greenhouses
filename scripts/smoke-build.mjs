@@ -59,6 +59,7 @@ try {
   assert.equal((await fetch(`${origin}/icon`)).status, 200);
   for (const route of [
     "/dashboard/rfid",
+    "/dashboard/healing",
     "/dashboard/people",
     "/dashboard/orders",
     "/dashboard/seed-package",

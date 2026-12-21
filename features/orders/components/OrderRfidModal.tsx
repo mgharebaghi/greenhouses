@@ -19,7 +19,6 @@ import {
   saveOrderTags,
   selectMatchingOrderTags,
 } from "../actions";
-import { maxOrderTags } from "../domain/rfid-assignment";
 import type { OrderDetails } from "../types/details";
 
 type Snapshot = Extract<
@@ -89,7 +88,7 @@ export default function OrderRfidModal({
     (initial.length !== snapshot.current.length ||
       initial.some(({ ID }, index) => ID !== snapshot.current[index]?.ID));
   const conflicts =
-    snapshot?.conflicts.filter((id) => added.includes(id)) ?? [];
+    snapshot?.conflicts.filter((id) => picked.has(id) && !base.has(id)) ?? [];
   const sortLabel = descending
     ? "ترتیب فعلی نزولی؛ مرتب‌سازی صعودی"
     : "ترتیب فعلی صعودی؛ مرتب‌سازی نزولی";
@@ -115,9 +114,8 @@ export default function OrderRfidModal({
       async () => {
         setLoading(true);
         try {
-          const check = selectedRef.current.filter(
-            (id) => !initialRef.current?.some(({ RFID_Id }) => RFID_Id === id),
-          );
+          const saved = new Set(initialRef.current?.map((row) => row.RFID_Id));
+          const check = selectedRef.current.filter((id) => !saved.has(id));
           const result = await listOrderTags({
             orderId: order.ID,
             query,
@@ -188,8 +186,6 @@ export default function OrderRfidModal({
       });
       if (result.status === "error") return setError(result.message);
       const ids = [...new Set([...selectedRef.current, ...result.ids])];
-      if (ids.length > maxOrderTags)
-        return setError("حداکثر ۵۰۰ تگ می‌توانید انتخاب کنید.");
       updateSelection(ids);
       setError("");
     } catch {
@@ -420,9 +416,7 @@ export default function OrderRfidModal({
                     onChange={(event) => {
                       if (!event.target.checked)
                         updateSelection(selected.filter((id) => id !== row.id));
-                      else if (selected.length < maxOrderTags)
-                        updateSelection([...selected, row.id]);
-                      else setError("حداکثر ۵۰۰ تگ می‌توانید انتخاب کنید.");
+                      else updateSelection([...selected, row.id]);
                     }}
                   >
                     <bdi

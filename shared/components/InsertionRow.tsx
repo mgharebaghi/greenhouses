@@ -14,10 +14,12 @@ export default function InsertionRow({
   data,
   total,
   btnDisabled,
+  insertLabel,
 }: {
   text: string;
   insertOnclick: () => void;
-  csvOnclick: () => void;
+  csvOnclick?: () => void;
+  insertLabel?: string;
   msg?: string;
   total?: number;
   data?: readonly unknown[];
@@ -59,7 +61,7 @@ export default function InsertionRow({
         {/* Action Buttons */}
         <div className="flex min-w-0 flex-col sm:flex-row sm:flex-wrap gap-2 w-full sm:w-auto">
           <GreenhouseButton
-            text={`افزودن ${text}`}
+            text={insertLabel ?? `افزودن ${text}`}
             icon={<PlusOutlined />}
             onClick={insertOnclick}
             className="h-9 px-4 text-sm w-full sm:w-auto"
@@ -67,14 +69,16 @@ export default function InsertionRow({
             disabled={btnDisabled}
           />
 
-          <GreenhouseButton
-            text="دانلود CSV"
-            icon={<DownCircleOutlined />}
-            onClick={csvOnclick}
-            variant="secondary"
-            className="h-9 px-4 text-sm w-full sm:w-auto"
-            type="button"
-          />
+          {csvOnclick && (
+            <GreenhouseButton
+              text="دانلود CSV"
+              icon={<DownCircleOutlined />}
+              onClick={csvOnclick}
+              variant="secondary"
+              className="h-9 px-4 text-sm w-full sm:w-auto"
+              type="button"
+            />
+          )}
         </div>
       </div>
     </div>

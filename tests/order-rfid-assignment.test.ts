@@ -312,5 +312,34 @@ test("list and group selection parameterize search and never page the bulk scope
     calls[0].strings.join("?"),
     /ORDER BY[^\n]*number DESC[\s\S]*OFFSET/,
   );
-  assert.doesNotMatch(calls[1].strings.join("?"), /OFFSET/);
+  assert.doesNotMatch(calls[1].strings.join("?"), /OFFSET|TOP /);
+});
+
+test("large RFID orders can assign and release every tag across SQL batches", async () => {
+  const { tags, rows, api } = fixture();
+  const ids = Array.from({ length: 2105 }, (_, i) => i + 100);
+  for (const ID of ids)
+    tags.set(ID, {
+      ID,
+      RFIDTagCode: String(ID),
+      Status: "فعال",
+      LastScannedAt: new Date(0),
+    });
+  assert.equal(
+    (await api.saveOrderTags({ orderId: 1, expected: [], selected: ids }))
+      .status,
+    "ok",
+  );
+  assert.equal(rows.length, ids.length);
+  assert.equal(
+    (
+      await api.saveOrderTags({
+        orderId: 1,
+        expected: rows.map((row) => row.ID),
+        selected: [],
+      })
+    ).status,
+    "ok",
+  );
+  assert.ok(rows.every((row) => row.Status === "Unassigned"));
 });

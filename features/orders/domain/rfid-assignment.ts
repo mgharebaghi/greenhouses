@@ -2,13 +2,9 @@ import { z } from "zod";
 
 export const assigned = "Assigned";
 export const unassigned = "Unassigned";
-export const maxOrderTags = 500;
 
 const id = z.number().int().min(1).max(2_147_483_647);
-const ids = z
-  .array(id)
-  .max(maxOrderTags)
-  .refine((list) => new Set(list).size === list.length);
+const ids = z.array(id).refine((list) => new Set(list).size === list.length);
 
 export const assignmentInput = z.strictObject({
   orderId: id,

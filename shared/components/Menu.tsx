@@ -99,7 +99,7 @@ export default function DashboardMenu({
         menuLink("/dashboard/seed-planting", <ContainerOutlined />),
         menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
         menuLink("/dashboard/grafting", <ToolOutlined />),
-        { title: "گیرایی و سازگاری", icon: <RetweetOutlined /> },
+        menuLink("/dashboard/healing", <RetweetOutlined />),
         { title: "رشد نشاء پیوندی", icon: <ToolOutlined /> },
       ],
     },
