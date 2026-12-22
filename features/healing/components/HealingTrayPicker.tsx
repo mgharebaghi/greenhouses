@@ -208,18 +208,12 @@ export default function HealingTrayPicker({
       <div
         className={
           kind === "entry"
-            ? "grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-2 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
-            : "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,18rem)_auto] sm:justify-between"
+            ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+            : "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2"
         }
       >
         {children}
-        <div
-          className={
-            kind === "entry"
-              ? "flex items-center justify-end gap-2 sm:pt-6"
-              : "flex items-center gap-2 pt-6"
-          }
-        >
+        <div className="flex items-center gap-2 pt-6">
           {showTools && (
             <Tooltip title={sortLabel} trigger={["hover", "focus"]}>
               <GreenhouseButton
