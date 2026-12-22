@@ -127,7 +127,7 @@ export default function HealingFormModal({
                 kind,
                 roomId: draft.roomId,
                 date: draft.input,
-                output: draft.output ?? null,
+                output: null,
               }
             : null
           : draft.exitDate
@@ -144,10 +144,14 @@ export default function HealingFormModal({
   const required = [{ required: true, message: "تکمیل این فیلد الزامی است." }];
   const roomAndDates = (
     <>
-      {" "}
       {(row || kind === "entry") && (
         <>
-          <FormItem name="roomId" label="اتاق ریکاوری" rules={required}>
+          <FormItem
+            name="roomId"
+            label="اتاق ریکاوری"
+            rules={required}
+            className={editing ? undefined : "max-sm:col-span-full"}
+          >
             <Select
               placeholder="انتخاب اتاق"
               loading={loadingOptions}
@@ -162,7 +166,7 @@ export default function HealingFormModal({
           </FormItem>
         </>
       )}
-      {kind === "exit" ? (
+      {!editing && kind === "exit" && (
         <FormItem
           key="exitDate"
           name="exitDate"
@@ -172,7 +176,8 @@ export default function HealingFormModal({
         >
           <DatePicker placeholder="تاریخ خروج" />
         </FormItem>
-      ) : (
+      )}
+      {row && (
         <FormItem
           key="output"
           name="output"
@@ -193,7 +198,7 @@ export default function HealingFormModal({
             }),
           ]}
           tooltip={
-            !output && (!row || row.output)
+            !output && row.output
               ? "در ثبت مجدد، تاریخ خروج قبلی پس از تأیید پاک می‌شود."
               : undefined
           }
