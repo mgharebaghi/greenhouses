@@ -33,6 +33,9 @@ import {
   ShoppingCartOutlined,
   ToolOutlined,
   UsergroupAddOutlined,
+  FlagTwoTone,
+  BranchesOutlined,
+  BulbOutlined,
 } from "@ant-design/icons";
 import { Drawer, message } from "antd";
 import Image from "next/image";
@@ -97,10 +100,12 @@ export default function DashboardMenu({
       title: "فرآیند تولید نشای پیوندی",
       submenu: [
         menuLink("/dashboard/seed-planting", <ContainerOutlined />),
+        { title: "جوانه زنی", icon: <BulbOutlined /> },
         menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
-        menuLink("/dashboard/grafting", <ToolOutlined />),
+        { title: "اتاق سرد", icon: <ExperimentOutlined /> },
+        menuLink("/dashboard/grafting", <BranchesOutlined />),
         menuLink("/dashboard/healing", <RetweetOutlined />),
-        { title: "رشد نشاء پیوندی", icon: <ToolOutlined /> },
+        { title: "رشد نشاء پیوندی", icon: <RiseOutlined /> },
       ],
     },
     {
