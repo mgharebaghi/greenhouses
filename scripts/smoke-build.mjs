@@ -60,6 +60,8 @@ try {
   for (const route of [
     "/dashboard/rfid",
     "/dashboard/healing",
+    "/dashboard/germination",
+    "/dashboard/cooling",
     "/dashboard/people",
     "/dashboard/orders",
     "/dashboard/seed-package",

@@ -3,6 +3,7 @@
 import GreenhouseButton from "./GreenhouseButton";
 import { formatPersianDate, formatTehranTime } from "@/shared/dates/calendar";
 import { useServerDay, useServerTime } from "@/shared/dates/ServerClock";
+import { toPersianDigits } from "@/shared/utils/digits";
 import {
   dashboardTitles,
   type DashboardPath,
@@ -31,9 +32,7 @@ import {
   RiseOutlined,
   ShopOutlined,
   ShoppingCartOutlined,
-  ToolOutlined,
   UsergroupAddOutlined,
-  FlagTwoTone,
   BranchesOutlined,
   BulbOutlined,
 } from "@ant-design/icons";
@@ -43,11 +42,16 @@ import NavigationLink from "./NavigationLink";
 import { unstable_rethrow, usePathname } from "next/navigation";
 import { useState } from "react";
 
-type MenuItem = {
-  icon: React.ReactNode;
+type SubmenuItem = {
   title: string;
   page?: string;
-  submenu?: { title: string; page?: string; icon?: React.ReactNode }[];
+  icon?: React.ReactNode;
+  englishTitle?: string;
+};
+
+type MenuItem = Omit<SubmenuItem, "englishTitle"> & {
+  icon: React.ReactNode;
+  submenu?: SubmenuItem[];
 };
 
 function menuLink(page: DashboardPath, icon: React.ReactNode) {
@@ -97,15 +101,39 @@ export default function DashboardMenu({
     menuLink("/dashboard/orders", <ShoppingCartOutlined />),
     {
       icon: <ContainerOutlined />,
-      title: "فرآیند تولید نشای پیوندی",
+      title: "فرآیند تولید نشاء پیوندی",
       submenu: [
-        menuLink("/dashboard/seed-planting", <ContainerOutlined />),
-        { title: "جوانه زنی", icon: <BulbOutlined /> },
-        menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
-        { title: "اتاق سرد", icon: <ExperimentOutlined /> },
-        menuLink("/dashboard/grafting", <BranchesOutlined />),
-        menuLink("/dashboard/healing", <RetweetOutlined />),
-        { title: "رشد نشاء پیوندی", icon: <RiseOutlined /> },
+        {
+          ...menuLink("/dashboard/seed-planting", <ContainerOutlined />),
+          englishTitle: "Seed Sowing",
+        },
+        {
+          ...menuLink("/dashboard/germination", <BulbOutlined />),
+          englishTitle: "Germination",
+        },
+        {
+          ...menuLink("/dashboard/start-seedling-cycle", <RetweetOutlined />),
+          title: "رشد نشاءهای پایه و پیوندک",
+          englishTitle: "Nursery",
+        },
+        {
+          ...menuLink("/dashboard/cooling", <ExperimentOutlined />),
+          englishTitle: "Cooling Room",
+        },
+        {
+          ...menuLink("/dashboard/grafting", <BranchesOutlined />),
+          title: "پیوندزنی",
+          englishTitle: "Grafting",
+        },
+        {
+          ...menuLink("/dashboard/healing", <RetweetOutlined />),
+          englishTitle: "Graft Chamber",
+        },
+        {
+          title: "رشد نشاء پیوندی",
+          englishTitle: "Nursery",
+          icon: <RiseOutlined />,
+        },
       ],
     },
     {
@@ -143,13 +171,15 @@ export default function DashboardMenu({
   // Ant Design's unlayered link reset overrides Tailwind's background utilities.
   const currentPageStyle =
     "bg-emerald-800! font-bold text-white! hover:bg-emerald-700!";
-  const currentPageBadge = (
+  const currentPageBadge = (compact = false) => (
     <span
       aria-hidden
       className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/15 px-1.5 py-1 text-[10px] leading-none whitespace-nowrap text-white"
     >
       <CheckOutlined />
-      <span className="max-[340px]:sr-only">صفحهٔ فعلی</span>
+      <span className={compact ? "sr-only" : "max-[340px]:sr-only"}>
+        صفحهٔ فعلی
+      </span>
     </span>
   );
 
@@ -244,7 +274,7 @@ export default function DashboardMenu({
                     >
                       {itemContent}
                       {isActive ? (
-                        currentPageBadge
+                        currentPageBadge()
                       ) : (
                         <RightOutlined
                           aria-hidden
@@ -278,57 +308,77 @@ export default function DashboardMenu({
                         hidden={!isExpanded}
                         className="ms-7 me-2 mt-1 mb-2 space-y-0.5 rounded-e-lg border-s-2 border-emerald-300 bg-emerald-50/65 p-1.5 dark:border-emerald-700 dark:bg-emerald-950/55"
                       >
-                        {item.submenu?.map((sub) => {
-                          if (!sub.page) {
-                            return (
-                              <li key={sub.title}>
-                                <span
-                                  aria-disabled="true"
-                                  className="flex min-h-9 cursor-default items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-[13px] text-slate-600 dark:text-slate-400"
-                                >
-                                  <span
-                                    aria-hidden
-                                    className="grid size-5 shrink-0 place-items-center rounded-md text-emerald-700 dark:text-emerald-300"
-                                  >
-                                    {sub.icon}
-                                  </span>
-                                  <span className="min-w-0 flex-1 break-words">
-                                    {sub.title}
-                                  </span>
-                                </span>
-                              </li>
-                            );
-                          }
-
+                        {item.submenu?.map((sub, subIndex) => {
                           const current = pathname === sub.page;
-                          return (
-                            <li key={sub.page}>
-                              <NavigationLink
-                                href={sub.page}
-                                onNavigation={closeAfterNavigation}
-                                aria-current={current ? "page" : undefined}
-                                className={`group/submenu flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-[13px] transition-colors ${focusStyle} ${current ? `border-emerald-800 shadow-xs ${currentPageStyle}` : "border-transparent text-slate-700! hover:border-emerald-300 hover:bg-emerald-100! hover:text-emerald-950! focus-visible:bg-emerald-100! dark:text-slate-300! dark:hover:border-emerald-600 dark:hover:bg-emerald-900! dark:hover:text-white! dark:focus-visible:bg-emerald-900!"}`}
+                          const stage = !!sub.englishTitle;
+                          const iconStyle =
+                            "grid size-5 shrink-0 place-items-center rounded-md";
+                          const title = stage ? (
+                            <span className="grid min-w-0 flex-1 content-center">
+                              <span dir="rtl" className="truncate leading-3.5">
+                                {sub.title}
+                              </span>
+                              <bdi
+                                lang="en"
+                                dir="ltr"
+                                className={`truncate text-right text-[10px] leading-3 font-medium ${current ? "text-emerald-100" : "text-slate-500 dark:text-slate-400"}`}
                               >
-                                <span
-                                  aria-hidden
-                                  className={`grid size-5 shrink-0 place-items-center rounded-md transition-colors ${current ? "text-emerald-50" : "text-emerald-700 group-hover/submenu:bg-white group-hover/submenu:text-emerald-900 dark:text-emerald-300 dark:group-hover/submenu:bg-emerald-800 dark:group-hover/submenu:text-white"}`}
-                                >
-                                  {sub.icon}
-                                </span>
-                                <span className="min-w-0 flex-1 break-words">
-                                  {sub.title}
-                                </span>
-                                {current ? (
-                                  currentPageBadge
-                                ) : (
-                                  <RightOutlined
-                                    aria-hidden
-                                    className="rotate-180 text-[10px] text-emerald-700 opacity-0 transition-opacity group-hover/submenu:opacity-100 group-focus-visible/submenu:opacity-100 dark:text-emerald-200"
-                                  />
-                                )}
-                              </NavigationLink>
-                            </li>
+                                {sub.englishTitle}
+                              </bdi>
+                            </span>
+                          ) : (
+                            <span className="min-w-0 flex-1 break-words">
+                              {sub.title}
+                            </span>
                           );
+                          const number = stage && (
+                            <span
+                              className={`w-3 shrink-0 text-center text-[10px] font-semibold tabular-nums ${current ? "text-emerald-100" : "text-slate-500 dark:text-slate-400"}`}
+                            >
+                              {toPersianDigits(subIndex + 1)}
+                            </span>
+                          );
+                          const rowStyle = `flex min-h-9 items-center rounded-lg border px-2 text-[13px] ${stage ? "h-9 gap-1.5 py-0" : "gap-2 py-1.5"}`;
+                          const row = !sub.page ? (
+                            <span
+                              aria-disabled="true"
+                              className={`${rowStyle} cursor-default border-transparent text-slate-600 dark:text-slate-400`}
+                            >
+                              {number}
+                              <span
+                                aria-hidden
+                                className={`${iconStyle} text-emerald-700 dark:text-emerald-300`}
+                              >
+                                {sub.icon}
+                              </span>
+                              {title}
+                            </span>
+                          ) : (
+                            <NavigationLink
+                              href={sub.page}
+                              onNavigation={closeAfterNavigation}
+                              aria-current={current ? "page" : undefined}
+                              className={`group/submenu ${rowStyle} transition-colors ${focusStyle} ${current ? `border-emerald-800 shadow-xs ${currentPageStyle}` : "border-transparent text-slate-700! hover:border-emerald-300 hover:bg-emerald-100! hover:text-emerald-950! focus-visible:bg-emerald-100! dark:text-slate-300! dark:hover:border-emerald-600 dark:hover:bg-emerald-900! dark:hover:text-white! dark:focus-visible:bg-emerald-900!"}`}
+                            >
+                              {number}
+                              <span
+                                aria-hidden
+                                className={`${iconStyle} transition-colors ${current ? "text-emerald-50" : "text-emerald-700 group-hover/submenu:bg-white group-hover/submenu:text-emerald-900 dark:text-emerald-300 dark:group-hover/submenu:bg-emerald-800 dark:group-hover/submenu:text-white"}`}
+                              >
+                                {sub.icon}
+                              </span>
+                              {title}
+                              {current ? (
+                                currentPageBadge(stage)
+                              ) : (
+                                <RightOutlined
+                                  aria-hidden
+                                  className="rotate-180 text-[10px] text-emerald-700 opacity-0 transition-opacity group-hover/submenu:opacity-100 group-focus-visible/submenu:opacity-100 dark:text-emerald-200"
+                                />
+                              )}
+                            </NavigationLink>
+                          );
+                          return <li key={sub.page ?? sub.title}>{row}</li>;
                         })}
                       </ul>
                     </>

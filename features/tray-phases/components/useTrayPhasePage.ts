@@ -12,12 +12,13 @@ export const initialQuery: TableQuery = {
 type Page<T> = {
   rows: T[];
   total: number;
+  selectableTotal?: number;
   bounds?: { from: number; to: number } | null;
 };
 type Listing<T> =
   ({ status: "ok" } & Page<T>) | { status: "error"; message: string };
 
-export function useHealingPage<T>(
+export function useTrayPhasePage<T>(
   load: () => Promise<Listing<T>>,
   search: string,
   initial?: Listing<T>,

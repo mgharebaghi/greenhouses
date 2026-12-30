@@ -1,6 +1,9 @@
 [
   "app/api/auth/invalid/route.ts",
+  "app/dashboard/cooling/page.tsx",
+  "app/dashboard/germination/page.tsx",
   "app/dashboard/grafting/page.tsx",
+  "app/dashboard/healing/page.tsx",
   "app/dashboard/greenhouse/page.tsx",
   "app/dashboard/growthstages/page.tsx",
   "app/dashboard/nursery-rooms/page.tsx",
