@@ -18,7 +18,7 @@ test("Prisma matches the expected schema and existing migrations stay unchanged"
   }
 });
 
-test("all pre-refactor routes remain available at the same paths", () => {
+test("all dashboard and public routes in the contract are available", () => {
   for (const route of routes) assert.ok(fs.existsSync(route), route);
 });
 

@@ -24,3 +24,8 @@ export function csvRows(
       ) as Record<string, CsvValue>,
   );
 }
+
+export function safeCsvText(value: string | null | undefined) {
+  const text = value ?? "";
+  return /^(?:[\t\r\n]|\s*[=+@-])/.test(text) ? "'" + text : text;
+}

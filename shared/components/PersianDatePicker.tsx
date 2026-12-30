@@ -34,6 +34,7 @@ export default function PersianDatePicker({
   onChange,
   kind = "day",
   calendarSystem = "persian",
+  mapDays,
   ...props
 }: Props) {
   const pickerRef = useRef<DatePickerRef>(null);
@@ -58,17 +59,26 @@ export default function PersianDatePicker({
       currentDate={today}
       highlightToday={false}
       onOpenPickNewDate={false}
-      mapDays={({ date }) =>
-        date.year === today.year &&
-        date.month.number === today.month.number &&
-        date.day === today.day
-          ? {
-              className:
-                "bg-emerald-100 text-emerald-950 dark:bg-emerald-900 dark:text-emerald-100",
-              "aria-current": "date",
-            }
-          : undefined
-      }
+      mapDays={(day) => {
+        const mapped = mapDays?.(day);
+        const { date } = day;
+        if (
+          date.year !== today.year ||
+          date.month.number !== today.month.number ||
+          date.day !== today.day
+        )
+          return mapped;
+        return {
+          "aria-current": "date",
+          ...mapped,
+          className: [
+            "bg-emerald-100 text-emerald-950 dark:bg-emerald-900 dark:text-emerald-100",
+            mapped?.className,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        };
+      }}
       onChange={(date) => onChange?.(pickerDateToISO(date))}
     />
   );

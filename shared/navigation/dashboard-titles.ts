@@ -16,6 +16,8 @@ export const dashboardTitles = {
   "/dashboard/seed-planting": "کاشت بذور پایه و پیوندک",
   "/dashboard/start-seedling-cycle": "رشد نشاء های پایه و پیوندک",
   "/dashboard/grafting": "پیوند زنی",
+  "/dashboard/germination": "جوانه‌زنی",
+  "/dashboard/cooling": "اتاق سرد",
   "/dashboard/healing": "گیرایی و سازگاری",
   "/dashboard/recoveryRoom": "اتاق ریکاوری",
 } as const;

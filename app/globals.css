@@ -843,6 +843,19 @@ body {
   }
 }
 
+@keyframes tray-status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.18;
+    transform: scale(0.75);
+  }
+}
+
 @keyframes pulse-glow {
   0%,
   100% {

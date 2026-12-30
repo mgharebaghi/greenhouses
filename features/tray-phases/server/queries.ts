@@ -5,19 +5,26 @@ import { prisma } from "@/server/db/prisma";
 import { toLatinDigits } from "@/shared/utils/digits";
 import type { History } from "../domain/operation";
 
-export const historySelect = {
+export const phaseHistorySelect = {
   ID: true,
-  NurseryRoomID: true,
+  TechnicianID: true,
   InputDate: true,
   OutputDate: true,
 } as const;
-type Entry = Prisma.Tbl_HealingGetPayload<{ select: typeof historySelect }>;
+export const historySelect = {
+  ...phaseHistorySelect,
+  NurseryRoomID: true,
+} as const;
+export type PhaseEntry = Prisma.Tbl_GerminationPhaseGetPayload<{
+  select: typeof phaseHistorySelect;
+}> & { NurseryRoomID?: number | null };
 export const day = (date: Date | null) =>
   date?.toISOString().slice(0, 10) ?? null;
-export function historyOf(row: Entry): History {
+export function historyOf(row: PhaseEntry): History {
   return {
     id: row.ID,
-    roomId: row.NurseryRoomID,
+    roomId: row.NurseryRoomID ?? null,
+    technicianId: row.TechnicianID ?? null,
     input: day(row.InputDate),
     output: day(row.OutputDate),
   };
@@ -59,7 +66,7 @@ export function traySearch(query: string): Prisma.Tbl_OrderTrayRFIDWhereInput {
   };
 }
 
-export function validEntries(): Prisma.Tbl_HealingWhereInput {
+export function validEntries(): Prisma.Tbl_HealingPhaseWhereInput {
   return {
     NurseryRoomID: { not: null },
     Tbl_OrderTrayRFID: {
@@ -70,7 +77,7 @@ export function validEntries(): Prisma.Tbl_HealingWhereInput {
     InputDate: { not: null },
     OR: [
       { OutputDate: null },
-      { OutputDate: { gte: prisma.tbl_Healing.fields.InputDate } },
+      { OutputDate: { gte: prisma.tbl_HealingPhase.fields.InputDate } },
     ],
   };
 }
